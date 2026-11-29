@@ -122,7 +122,7 @@ export default class PokedexAlerts extends View {
     const lead = div().w(30).flex_none().flex().justify_center().pt(5).child(dot);
     return h_flex().id(`al-${a.address}`).w(288).px(6).py(9).gap(6).items_start()
       .bg(C.screen).border_b(1).border_color(C.line)
-      .children(right ? [lead, body] : [body, lead]);
+      .children(right ? [body, lead] : [lead, body]);
   }
 
   render() {
@@ -137,14 +137,13 @@ export default class PokedexAlerts extends View {
         .child(div().w(12).h(1.5).rounded(1).bg(C.line));
     }
     const hasBlocked = list.some(a => a.status === "blocked");
-    return v_flex().id("pokedex-alerts").max_h(520).overflow_y_scrollbar().bg(C.screenDeep).font_family("Geist")
-      .child(h_flex().px(6).h(30).gap(6).items_center().bg(C.crimson).border_b(2).border_color(C.crimsonDeep)
-        .children([
-          div().w(30).flex_none().flex().justify_center()
-            .child(div().px(5).py(1).rounded(4).bg(C.screenDeep).border_1().border_color(hasBlocked ? C.ledAmber : C.ledGreen)
-              .font_family(PIXEL).text_size(13).line_height("13px").text_color(hasBlocked ? C.ledAmber : C.ledGreen).child(`${list.length}`)),
-          div().flex_1().font_family(PIXEL).text_size(14).text_color(C.cream).child(hasBlocked ? "SIGNAL ALERT" : "COMPLETED"),
-        ][right ? "slice" : "reverse"]()))
+    const headCount = div().w(30).flex_none().flex().justify_center()
+      .child(div().px(5).py(1).rounded(4).bg(C.screenDeep).border_1().border_color(hasBlocked ? C.ledAmber : C.ledGreen)
+        .font_family(PIXEL).text_size(13).line_height("13px").text_color(hasBlocked ? C.ledAmber : C.ledGreen).child(`${list.length}`));
+    const headTitle = div().flex_1().font_family(PIXEL).text_size(14).text_color(C.cream).child(hasBlocked ? "SIGNAL ALERT" : "COMPLETED");
+    return v_flex().id("pokedex-alerts").w(288).max_h(520).overflow_y_scrollbar().bg(C.screenDeep).font_family("Geist")
+      .child(h_flex().w(288).px(6).h(30).gap(6).items_center().bg(C.crimson).border_b(2).border_color(C.crimsonDeep)
+        .children(right ? [headTitle, headCount] : [headCount, headTitle]))
       .children(list.map(a => this.row(a, right)));
   }
 }
