@@ -29,7 +29,7 @@
         {
           "id": "brand",
           "type": "block",
-          "size": { "px": 110 },
+          "size": { "px": 122 },
           "window_drag": true,
           "content": { "mod": "pokedex-console", "props": { "role": "brand" } }
         },

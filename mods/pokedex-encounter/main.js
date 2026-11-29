@@ -60,7 +60,7 @@ export default class PokedexEncounter extends View {
   }
 
   queue() {
-    return game().wild.filter((e) => Date.now() - e.at <= ENCOUNTER_MS);
+    return game().wild.filter((e) => e.staying || Date.now() - e.at <= ENCOUNTER_MS);
   }
 
   miniLens() {
@@ -170,22 +170,22 @@ export default class PokedexEncounter extends View {
             .hover(el => el.bg(C.ledRed)).on_click(close)
             .child(svg("mods/pane/close.svg").size(11).text_color(C.cream))))))
       // Battle Arena Body
-      .child(v_flex().flex_1().min_h(0).p(14).gap(10).items_center()
+      .child(v_flex().flex_1().min_h(0).p(12).gap(8).items_center()
         .when(list.length > 1, el => el.child(this.grass(list, ended ? null : e)))
         // Classic Battle Arena Screen
-        .when(Boolean(shown), el => el.child(v_flex().w_full().p(12).gap(6).items_center().rounded(8)
+        .when(Boolean(shown), el => el.child(v_flex().w_full().p(10).gap(5).items_center().rounded(8)
           .bg(C.lcd).border_2().border_color(C.line).shadow_sm()
           .child(h_flex().w_full().items_center().justify_between()
             .child(div().font_family(PIXEL).text_size(16).text_color(C.ink).child(`WILD ${name.toUpperCase()}`))
             .child(div().px(5).py(1).rounded(3).bg(C.ink).font_family(PIXEL).text_size(11).text_color(C.lcd)
               .child(`#${String(shown.id).padStart(3, "0")}`)))
           // Arena stage with ground pad + bobbing Pokemon
-          .child(div().relative().w_full().h(126).flex().items_center().justify_center().overflow_hidden()
-            .child(image(`${ART}/pokeball-watermark.svg`).absolute().size(96).opacity(0.65))
-            .child(div().absolute().bottom(10).w(146).h(26).rounded(14).bg(C.lcdShade).border_1().border_color(C.ink + "33"))
-            .child(image(`mods/pokedex-agents/pokemon/${shown.id}.png`).size(104).mb(8)
+          .child(div().relative().w_full().h(102).flex().items_center().justify_center().overflow_hidden()
+            .child(image(`${ART}/pokeball-watermark.svg`).absolute().size(88).opacity(0.9))
+            .child(div().absolute().bottom(8).w(140).h(24).rounded(12).bg(C.lcdShade).border_1().border_color(C.ink + "33"))
+            .child(image(`mods/pokedex-agents/pokemon/${shown.id}.png`).size(92).mb(6)
               .when(this.result === "caught" && Boolean(ended), el => el.opacity(0.3))
-              .when(!ended, el => el.loop("top", { from: 0, to: -5, period: 850 }))))
+              .when(!ended, el => el.loop("top", { from: 0, to: -4, period: 850 }))))
           // Weakening charge meter
           .when(Boolean(e) && !ended, el => el.child(h_flex().w_full().items_center().justify_between().pt(2)
             .child(div().text_size(10.5).font_semibold().text_color(C.ink + "bb")

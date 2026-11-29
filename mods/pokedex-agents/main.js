@@ -798,7 +798,7 @@ export default class Agents extends View {
         .child(div().h(2.5).w_full().flex_none().bg(on ? CYAN : a.status === "blocked" ? LED_RED : LCD_HI))
         // Recessed sprite display bay with subtle Pokeball watermark
         .child(div().relative().w_full().h(58).flex_none().overflow_hidden().flex().items_center().justify_center()
-          .child(image(`${ART}/pokeball-watermark.svg`).absolute().size(44).opacity(0.7))
+          .child(image(`${ART}/pokeball-watermark.svg`).absolute().size(44).opacity(0.95))
           .child(div().relative().flex_none().child(projectIcon(a.space_name, 74))
             .when(a.status === "working", (el) => el.loop("top", { from: 0, to: -3, period: 1000 }))
             .when(a.status === "blocked", (el) => el.loop("opacity", { from: 0.55, to: 1, period: 800 }))))

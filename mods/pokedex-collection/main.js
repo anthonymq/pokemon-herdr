@@ -196,7 +196,7 @@ export default class PokedexCollection extends View {
           .when(!tag && gold, el => el.child(div().text_size(10).text_color(C.gold).child("\u2726")))
           .when(!tag && !gold && selected, el => el.child(image(`${ART}/pokeball.svg`).size(10).flex_none())))
         .child(div().relative().size(48).flex().items_center().justify_center()
-          .when(selected, el => el.child(image(`${ART}/pokeball-watermark.svg`).absolute().size(38).opacity(0.45)))
+          .when(selected, el => el.child(image(`${ART}/pokeball-watermark-light.svg`).absolute().size(40).opacity(0.9)))
           .child(image(`mods/pokedex-agents/pokemon/${p.id}.png`).size(46).flex_none().when(!selected, el => el.opacity(0.32))))
         .child(div().max_w_full().truncate().text_size(11).text_color(selected ? C.cream : C.dim)
           .when(selected, el => el.font_semibold()).child(p.name)));
@@ -289,7 +289,11 @@ export default class PokedexCollection extends View {
             .bg(C.panel).border_1().border_color(C.line)
             .child(this.segment("collection-all", "All 151", !this.caughtOnly, (_event, cx) => { this.caughtOnly = false; cx.notify(); }))
             .child(this.segment("collection-caught", `Caught (${caught.length})`, this.caughtOnly, (_event, cx) => { this.caughtOnly = true; cx.notify(); })))))
-        // Specimen inspector / error bar
+        // Command error always takes priority over specimen inspector
+        .when(Boolean(this.error), el => el.child(h_flex().flex_none().px(10).py(5).gap(8).items_center().rounded(5)
+          .bg("#3d121d").border_1().border_color(C.ledRed)
+          .child(div().flex_1().min_w(0).truncate().text_size(11.5).font_semibold().text_color("#ffb9b1").child(this.error))))
+        // Specimen inspector / hint bar
         .when(Boolean(inspected), el => el.child(h_flex().flex_none().px(10).py(6).gap(10).items_center().rounded(6)
           .bg(C.panel).border_1().border_color(C.cyan + "88")
           .child(div().size(32).flex_none().rounded(5).bg(C.screen).flex().items_center().justify_center()
@@ -298,9 +302,9 @@ export default class PokedexCollection extends View {
             .child(div().font_family(PIXEL).text_size(14).text_color(C.lcd).child(inspected.title))
             .child(div().truncate().text_size(11.5).text_color(C.cream).child(inspected.detail)))
           .when(filtered, el => el.child(div().flex_none().text_size(11).text_color(C.muted).child(`${matches.length} shown`)))))
-        .when(!inspected, el => el.child(h_flex().h(16).flex_none().gap(8).items_center().text_size(11)
-          .child(div().flex_1().min_w(0).truncate().text_color(this.error ? "#ffb9b1" : C.muted)
-            .child(this.error || (this.picking ? "" : "Click any caught Pokemon to inspect its field entry.")))
+        .when(!inspected && !this.error, el => el.child(h_flex().h(16).flex_none().gap(8).items_center().text_size(11)
+          .child(div().flex_1().min_w(0).truncate().text_color(C.muted)
+            .child(this.picking ? "" : "Click any caught Pokemon to inspect its field entry."))
           .when(filtered, el => el.child(div().flex_none().text_color(C.muted).child(`${matches.length} shown`)))))
         // Grid
         .child(v_flex().id("collection-grid").flex_1().min_h(0).gap(5).pr(4)

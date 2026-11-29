@@ -1,6 +1,6 @@
 import { View, div, image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { agents, focused, props, run, spaces, shared, openOverlay, exec, theme, nextCommand, notify } from "herdr";
+import { agents, focused, props, run, spaces, shared, openOverlay, exec, theme, nextCommand, notify, window } from "herdr";
 import { game, trainerLevel, options, BADGES, CAUGHT, ALERTS, ENCOUNTER_MS, WILD_MAX, STREAK_NEED } from "./game.js";
 import { call, streakNow, weekNow, rulesMismatch } from "./server.js";
 
@@ -175,11 +175,13 @@ export default class PokedexConsole extends View {
     const working = all.some(a => a.status === "working");
     const blocked = all.some(a => a.status === "blocked");
     const done = all.some(a => a.status === "done");
+    const w = window();
+    const macLights = w?.platform === "macos" && w.titlebar === "none" && !w.fullscreen;
     return v_flex().relative().size_full().bg(C.crimson).overflow_hidden()
       // Subtle top lacquer catchlight
       .child(div().h(1.5).w_full().flex_none().bg(C.crimsonHi).opacity(0.7))
-      // Main header body
-      .child(h_flex().flex_1().px(compact ? 8 : 14).pt(compact ? 6 : 8).pb(compact ? 6 : 12).gap(12).items_center()
+      // Main header body (clears macOS traffic lights when present)
+      .child(h_flex().flex_1().px(compact ? 8 : 14).pt(macLights ? 28 : (compact ? 6 : 10)).pb(compact ? 6 : 10).gap(12).items_center()
         .when(compact, el => el.justify_center())
         .child(this.lens(compact, working))
         .when(!compact, el => el.child(v_flex().flex_1().min_w(0).gap(4)
@@ -280,25 +282,25 @@ export default class PokedexConsole extends View {
     });
     const branch = spaces().find(s => s.active)?.branch;
     const g = this.git;
-    return h_flex().size_full().px(12).gap(10).items_center().min_w(0)
+    return h_flex().size_full().px(10).gap(8).items_center().min_w(0).overflow_hidden()
       .bg(C.screenDeep).border_t(1.5).border_color(C.screenLine).text_size(11).text_color(C.muted)
-      // Active space telemetry pill
-      .child(h_flex().flex_none().h(22).px(8).gap(6).items_center().rounded(4)
+      // Active space telemetry pill (shrinkable so narrow windows keep rightmost agent jump pills visible)
+      .child(h_flex().min_w(0).h(22).px(7).gap(6).items_center().rounded(4)
         .bg(C.screenPanel).border_1().border_color(C.screenLine)
         .child(div().size(6).rounded(3).bg(C.lensCore).flex_none())
-        .child(div().max_w(180).truncate().font_semibold().text_color(C.cream).child(space?.name ?? "Herdr"))
+        .child(div().min_w(0).max_w(160).truncate().font_semibold().text_color(C.cream).child(space?.name ?? "Herdr"))
         .when(Boolean(current), el => el
-          .child(div().w(1).h(10).bg(C.screenLine))
-          .child(div().max_w(120).truncate().font_family(PIXEL).text_size(12).line_height("12px")
+          .child(div().w(1).h(10).flex_none().bg(C.screenLine))
+          .child(div().min_w(0).max_w(100).truncate().font_family(PIXEL).text_size(12).line_height("12px")
             .text_color(C.lcd).child((current.program?.name ?? current.app ?? "").toUpperCase()))))
-      // Git branch & dirty/ahead/behind telemetry
-      .when(Boolean(branch), el => el.child(h_flex().flex_none().h(22).px(8).gap(6).items_center().rounded(4)
+      // Git branch & dirty/ahead/behind telemetry (shrinkable)
+      .when(Boolean(branch), el => el.child(h_flex().min_w(0).h(22).px(7).gap(5).items_center().rounded(4)
         .bg(C.screen).border_1().border_color(C.screenLine)
-        .child(div().max_w(160).truncate().text_color(C.lensCore).child(`\u2387 ${branch}`))
-        .when(Boolean(g?.ahead), el => el.child(div().font_semibold().text_color(C.ledGreen).child(`\u2191${g.ahead}`)))
-        .when(Boolean(g?.behind), el => el.child(div().font_semibold().text_color(C.ledAmber).child(`\u2193${g.behind}`)))
-        .when(Boolean(g?.dirty), el => el.child(div().font_semibold().text_color(C.cream).child(`\u25cf${g.dirty}`)))))
-      .child(div().flex_1())
+        .child(div().min_w(0).max_w(130).truncate().text_color(C.lensCore).child(`\u2387 ${branch}`))
+        .when(Boolean(g?.ahead), el => el.child(div().flex_none().font_semibold().text_color(C.ledGreen).child(`\u2191${g.ahead}`)))
+        .when(Boolean(g?.behind), el => el.child(div().flex_none().font_semibold().text_color(C.ledAmber).child(`\u2193${g.behind}`)))
+        .when(Boolean(g?.dirty), el => el.child(div().flex_none().font_semibold().text_color(C.cream).child(`\u25cf${g.dirty}`)))))
+      .child(div().flex_1().min_w(4))
       // Game controls (Tall grass, Alert, Hard mode)
       .child(this.grassAndOptions(t))
       // Agent state jump pills
