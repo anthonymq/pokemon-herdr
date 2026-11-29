@@ -67,8 +67,15 @@ Preserve Files and Changes stack IDs for existing panel logic and keyboard comma
 - Kanto Field HUD & Overlays: bottom-right floating HUD hides completely (0x0) when
   all agents are clear and the tall grass is empty; surfaces bobbing wild Pokemon
   radar cards and blocked/done agent chips when active, with a compact pill tuck
-  toggle. Trainer card, Kanto Dex, Wild Encounter battle arena, Quick Scan picker,
-  and Wild Encounter arrival toast all share the crimson Gen 1 hardware lid frame.
+  toggle. The Trainer License (`1080x680`) and Kanto Pokedex (`1040x680`) open as
+  Gen 1 split-clamshell hardware units with a crimson stepped visor lid and
+  machined center hinge spine: the Pokedex pairs a left titanium-ivory specimen
+  monitor (`meta.js` Gen 1 types, clickable evolution lineage with Eevee's 3-way
+  stone split, field log, live training XP / scanner signal) with a 6-column
+  dark-emerald 151 catalog, while the Trainer License pairs a miniature ivory
+  Lead passport, quests, gym challenge, and item bag with a 6-slot Battle Party
+  roster and 4x2 museum-velvet Kanto Badge Case. Wild Encounter battle arena,
+  Quick Scan picker, and arrival toast share the same crimson lid language.
 - No render timers for decorative motion; use native GPUI `.loop(...)` and `.spin(...)`.
 
 ## Verification

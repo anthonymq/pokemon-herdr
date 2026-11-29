@@ -149,11 +149,11 @@ function petScene(a) {
     .tooltip(`No. ${dexNumber(a.space_name)} \u00b7 Click to choose this project's mascot from your catches; right-click to open the collection`)
     .on_click((_e, cx) => {
       cx.stop_propagation();
-      openOverlay({ mod: "pokedex-collection", kind: "dialog", width: 700, height: 560, props: { project: projectKey(a.space_name), label: a.space_name, partner: POKEMON[projectPet(a.space_name)] } });
+      openOverlay({ mod: "pokedex-collection", kind: "dialog", width: 1040, height: 680, props: { project: projectKey(a.space_name), label: a.space_name, partner: POKEMON[projectPet(a.space_name)] } });
     })
     .on_mouse_down("right", (_e, cx) => {
       cx.stop_propagation();
-      openOverlay({ mod: "pokedex-collection", kind: "dialog", width: 820, height: 680, props: { pokemon: POKEMON[projectPet(a.space_name)] } });
+      openOverlay({ mod: "pokedex-collection", kind: "dialog", width: 1040, height: 680, props: { pokemon: POKEMON[projectPet(a.space_name)] } });
     })
     .child(image(`${ART}/pokeball-watermark.svg`).absolute().size(38).opacity(0.65))
     .child(pet)
@@ -459,7 +459,7 @@ export default class Agents extends View {
         .rounded(4).bg(SCREEN_DEEP).border_1().border_color(EDGE).cursor_pointer()
         .tooltip(`Caught ${count} / 151 \u00b7 Open Kanto Pokedex`)
         .hover(el => el.border_color(CYAN))
-        .on_click(() => openOverlay({ mod: "pokedex-collection", kind: "dialog", width: 820, height: 680 }))
+        .on_click(() => openOverlay({ mod: "pokedex-collection", kind: "dialog", width: 1040, height: 680 }))
         .child(image(`${ART}/pokeball.svg`).size(12).flex_none())
         .child(div().font_family(PX).text_size(12).text_color(CREAM).child(String(count)));
     }
@@ -469,7 +469,7 @@ export default class Agents extends View {
       .border_b(2).shadow_sm().cursor_pointer()
       .tooltip(`Caught ${count} / 151 \u00b7 Open Kanto Pokedex`)
       .hover(el => el.bg(SCREEN_PANEL).border_color(CYAN))
-      .on_click(() => openOverlay({ mod: "pokedex-collection", kind: "dialog", width: 820, height: 680 }))
+      .on_click(() => openOverlay({ mod: "pokedex-collection", kind: "dialog", width: 1040, height: 680 }))
       .child(image(`${ART}/pokeball.svg`).size(18).flex_none())
       .child(v_flex().flex_1().min_w(0).gap(2)
         .child(h_flex().items_center().justify_between()
@@ -742,7 +742,7 @@ export default class Agents extends View {
       .on_click((_e, cx) => this.go(a, cx))
       .on_mouse_down("right", (_e, cx) => {
         cx.stop_propagation();
-        openOverlay({ mod: "pokedex-collection", kind: "dialog", width: 700, height: 560, props: { project: projectKey(a.space_name), label: a.space_name, partner: POKEMON[projectPet(a.space_name)] } });
+        openOverlay({ mod: "pokedex-collection", kind: "dialog", width: 1040, height: 680, props: { project: projectKey(a.space_name), label: a.space_name, partner: POKEMON[projectPet(a.space_name)] } });
       })
       .child(projectIcon(a.space_name, 44));
     const miniGrid = (members) => {
@@ -792,7 +792,7 @@ export default class Agents extends View {
         .on_click((_e, cx) => this.go(a, cx))
         .on_mouse_down("right", (_e, cx) => {
           cx.stop_propagation();
-          openOverlay({ mod: "pokedex-collection", kind: "dialog", width: 700, height: 560, props: { project: projectKey(a.space_name), label: a.space_name, partner: POKEMON[projectPet(a.space_name)] } });
+          openOverlay({ mod: "pokedex-collection", kind: "dialog", width: 1040, height: 680, props: { project: projectKey(a.space_name), label: a.space_name, partner: POKEMON[projectPet(a.space_name)] } });
         })
         // Top optical accent edge (cyan laser bar when focused, crimson when blocked, soft specular highlight otherwise)
         .child(div().h(2.5).w_full().flex_none().bg(on ? CYAN : a.status === "blocked" ? LED_RED : LCD_HI))

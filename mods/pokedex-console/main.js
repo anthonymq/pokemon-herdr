@@ -233,7 +233,7 @@ export default class PokedexConsole extends View {
       .tooltip(tip)
       .hover(s => s.bg(C.lcdHi).border_color(C.lensCore))
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-      .on_click(() => openOverlay({ mod: "pokedex-trainer", kind: "dialog", width: 1060, height: 640 }))
+      .on_click(() => openOverlay({ mod: "pokedex-trainer", kind: "dialog", width: 1080, height: 680 }))
       // Level badge pill
       .child(h_flex().flex_none().h(18).px(5).items_center().justify_center().rounded(3).bg(C.ink)
         .child(div().font_family(PIXEL).text_size(12).line_height("12px").text_color(C.lcd).child(`TR${trainerLevel(g)}`)))
