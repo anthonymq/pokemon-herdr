@@ -81,7 +81,7 @@
           "gap": 10,
           "background": { "gradient": ["#8c1126", "#6d0c1d"], "angle": 165 },
           "floating": [
-            { "id": "alerts", "content": { "mod": "pokedex-alerts" }, "edge": "right", "align": "center", "peek": 42 }
+            { "id": "alerts", "content": { "mod": "pokedex-alerts" }, "edge": "bottom", "align": "end" }
           ],
           "children": [
             {
