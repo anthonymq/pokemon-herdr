@@ -68,14 +68,15 @@ Preserve Files and Changes stack IDs for existing panel logic and keyboard comma
   all agents are clear and the tall grass is empty; surfaces bobbing wild Pokemon
   radar cards and blocked/done agent chips when active, with a compact pill tuck
   toggle. The Trainer License (`1080x680`) and Kanto Pokedex (`1040x680`) open as
-  Gen 1 split-clamshell hardware units with a crimson stepped visor lid and
-  machined center hinge spine: the Pokedex pairs a left titanium-ivory specimen
-  monitor (`meta.js` Gen 1 types, clickable evolution lineage with Eevee's 3-way
-  stone split, field log, live training XP / scanner signal) with a 6-column
-  dark-emerald 151 catalog, while the Trainer License pairs a miniature ivory
-  Lead passport, quests, gym challenge, and item bag with a 6-slot Battle Party
-  roster and 4x2 museum-velvet Kanto Badge Case. Wild Encounter battle arena,
-  Quick Scan picker, and arrival toast share the same crimson lid language.
+  native obsidian-emerald Silph OS screens (`#0c1713` / `#0e1a15` with a 2px cyan
+  top optical rail matching the terminal pane visors, avoiding duplicate crimson
+  hardware shells): the Pokedex pairs a left sage-LCD optical specimen monitor
+  (`meta.js` Gen 1 types, clickable evolution lineage with Eevee's 3-way stone
+  split, field log, live training XP / scanner signal) with a 6-column 151
+  catalog, while the Trainer License pairs a sage-LCD Lead portrait passport,
+  quests, gym challenge, and item bag with a 6-slot Battle Party roster and 4x2
+  museum-velvet Kanto Badge Case. Wild Encounter battle arena, Quick Scan picker,
+  and arrival toast remain compact encounter/picker dialogs.
 - No render timers for decorative motion; use native GPUI `.loop(...)` and `.spin(...)`.
 
 ## Verification
