@@ -269,7 +269,7 @@ export default class PokedexCollection extends View {
         .cursor_pointer().tooltip(`#${String(step.id).padStart(3, "0")} ${nameOf(step.id)}`)
         .hover(s => s.bg(C.raised).border_color(C.cyan))
         .on_click((_e, cx) => { this.picked = step.id; cx.notify(); })
-        .child(image(`mods/pokedex-agents/pokemon/${step.id}.png`).size(spriteSize).when(!own, el => el.opacity(0.35)))
+        .child(image(`mods/pokedex-agents/pokemon/${(shared("pokedex.game")?.shiny ?? []).includes(step.id) ? "shiny/" : ""}${step.id}.png`).size(spriteSize).when(!own, el => el.opacity(0.35)))
         .child(div().max_w_full().truncate().text_size(8.5).text_color(active ? C.lcd : own ? C.cream : C.dim).child(nameOf(step.id)));
     };
 
@@ -322,7 +322,7 @@ export default class PokedexCollection extends View {
           .child(image(`${ART}/${isCaught ? "pokeball-watermark" : "pokeball-watermark-light"}.svg`).absolute().size(104).opacity(isCaught ? 0.85 : 0.7))
           .child(div().absolute().bottom(18).w(134).h(16).rounded(8)
             .bg(isCaught ? C.lcdShade : C.panel).border_1().border_color(isCaught ? C.ink + "2a" : C.line))
-          .child(image(`mods/pokedex-agents/pokemon/${id}.png`).size(112).mb(14)
+          .child(image(`mods/pokedex-agents/pokemon/${(shared("pokedex.game")?.shiny ?? []).includes(id) ? "shiny/" : ""}${id}.png`).size(112).mb(14)
             .when(!isCaught, el => el.opacity(0.32))
             .when(isCaught, el => el.loop("top", { from: 0, to: -4, period: 1050 }))))
         // Bottom classification strip
@@ -416,7 +416,7 @@ export default class PokedexCollection extends View {
           .when(!tag && !gold && isCaught, el => el.child(image(`${ART}/pokeball.svg`).size(10).flex_none())))
         .child(div().relative().size(48).flex().items_center().justify_center()
           .when(isCaught, el => el.child(image(`${ART}/pokeball-watermark-light.svg`).absolute().size(40).opacity(0.9)))
-          .child(image(`mods/pokedex-agents/pokemon/${p.id}.png`).size(46).flex_none().when(!isCaught, el => el.opacity(0.30))))
+          .child(image(`mods/pokedex-agents/pokemon/${gold ? "shiny/" : ""}${p.id}.png`).size(46).flex_none().when(!isCaught, el => el.opacity(0.30))))
         .child(div().max_w_full().truncate().text_size(11).text_color(isCaught ? C.cream : C.dim)
           .when(isCaught, el => el.font_semibold()).child(p.name)));
   }

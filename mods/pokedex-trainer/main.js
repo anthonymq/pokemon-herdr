@@ -138,7 +138,7 @@ export default class PokedexTrainer extends View {
           .child(image(`${ART}/${lead ? "pokeball-watermark" : "pokeball-watermark-light"}.svg`).absolute().size(56).opacity(0.85))
           .when(Boolean(lead), el => el.child(div().absolute().bottom(6).w(56).h(10).rounded(5).bg(C.lcdShade)))
           .child(lead
-            ? image(`mods/pokedex-agents/pokemon/${lead.id}.png`).size(60).mb(4).loop("top", { from: 0, to: -3, period: 1000 })
+            ? image(`mods/pokedex-agents/pokemon/${(shared("pokedex.game")?.shiny ?? []).includes(lead.id) ? "shiny/" : ""}${lead.id}.png`).size(60).mb(4).loop("top", { from: 0, to: -3, period: 1000 })
             : image(`${ART}/pokeball.svg`).size(28).opacity(0.8)))
         .child(h_flex().h(17).w_full().px(4).items_center().justify_center()
           .bg(lead ? C.ink : C.surface)
@@ -308,7 +308,7 @@ export default class PokedexTrainer extends View {
           .child(div().text_size(10).text_color(C.muted).child(`Champion since ${new Date(v.fame.at).toLocaleDateString()}`)))
         .child(h_flex().gap(6).children(v.fame.party.map(m => v_flex().id(`fame-${m.id}`).flex_none().p(4).items_center().rounded(5).bg(C.screen)
           .tooltip(`${nameOf(m.id)} Lv${m.level}${m.shiny ? " (shiny)" : ""}`)
-          .child(image(`mods/pokedex-agents/pokemon/${m.id}.png`).size(36))
+          .child(image(`mods/pokedex-agents/pokemon/${m.shiny ? "shiny/" : ""}${m.id}.png`).size(36))
           .child(div().text_size(10).text_color(m.shiny ? C.gold : C.lcd).child(`Lv${m.level}`))))));
   }
 
@@ -357,7 +357,7 @@ export default class PokedexTrainer extends View {
           .child(div().relative().size(40).flex_none().rounded(6).bg(C.ink + "14").border_1().border_color(C.ink + "2a")
             .flex().items_center().justify_center().overflow_hidden()
             .child(image(`${ART}/pokeball-watermark.svg`).absolute().size(32).opacity(0.85))
-            .child(image(`mods/pokedex-agents/pokemon/${m.id}.png`).size(40).flex_none().loop("top", { from: 0, to: -2, period: 1000 })))
+            .child(image(`mods/pokedex-agents/pokemon/${(shared("pokedex.game")?.shiny ?? []).includes(m.id) ? "shiny/" : ""}${m.id}.png`).size(40).flex_none().loop("top", { from: 0, to: -2, period: 1000 })))
           .child(v_flex().flex_1().min_w(0).gap(2.5)
             .child(h_flex().min_w(0).gap(5).items_center()
               .child(div().min_w(0).truncate().font_family(PIXEL).text_size(13.5).line_height("14px").text_color(C.ink).child(nameOf(m.id).toUpperCase()))
@@ -383,7 +383,7 @@ export default class PokedexTrainer extends View {
       .child(h_flex().h(53).px(8).gap(7).items_center()
         .child(div().size(38).flex_none().rounded(6).bg(C.screen).border_1().border_color(C.line + "88")
           .flex().items_center().justify_center().overflow_hidden()
-          .child(image(`mods/pokedex-agents/pokemon/${m.id}.png`).size(38).flex_none()))
+          .child(image(`mods/pokedex-agents/pokemon/${(shared("pokedex.game")?.shiny ?? []).includes(m.id) ? "shiny/" : ""}${m.id}.png`).size(38).flex_none()))
         .child(v_flex().flex_1().min_w(0).gap(2.5)
           .child(h_flex().min_w(0).gap(5).items_center()
             .child(div().min_w(0).truncate().font_semibold().text_size(11.5).text_color(C.cream).child(nameOf(m.id)))
@@ -485,7 +485,7 @@ export default class PokedexTrainer extends View {
       .children(g.recent.slice(0, 10).map(({ id }, i) => v_flex().id(`${prefix}-${i}-${id}`).w(44).py(3).flex_none().items_center().gap(1)
         .rounded(5).bg(C.screen).border_1().border_color(g.shiny.includes(id) ? C.gold : C.line)
         .tooltip(`#${String(id).padStart(3, "0")} ${nameOf(id)}${g.shiny.includes(id) ? " (shiny)" : ""}`)
-        .child(image(`mods/pokedex-agents/pokemon/${id}.png`).size(32))
+        .child(image(`mods/pokedex-agents/pokemon/${(shared("pokedex.game")?.shiny ?? []).includes(id) ? "shiny/" : ""}${id}.png`).size(32))
         .child(div().font_family(PIXEL).text_size(9).line_height("9px").text_color(g.shiny.includes(id) ? C.gold : C.muted)
           .child(`#${String(id).padStart(3, "0")}`))));
 

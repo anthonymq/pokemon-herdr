@@ -40,7 +40,7 @@ function partner(pane) {
   const shiny = (shared("pokedex.game")?.shiny ?? []).includes(id);
   return div().relative().size(22).flex_none().rounded(4).bg(C.panel).border_1().border_color(shiny ? C.gold : C.line)
     .overflow_hidden().flex().items_center().justify_center()
-    .child(image(`mods/pokedex-agents/pokemon/${id}.png`).size(26).flex_none())
+    .child(image(`mods/pokedex-agents/pokemon/${(shared("pokedex.game")?.shiny ?? []).includes(id) ? "shiny/" : ""}${id}.png`).size(26).flex_none())
     .when(shiny, (el) => el.child(div().absolute().top(-2).right(0).text_size(9).font_bold().text_color(C.gold)
       .child("\u2726").loop("opacity", { from: 0.3, to: 1, period: 1400 })));
 }

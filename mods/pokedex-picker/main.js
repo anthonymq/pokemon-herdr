@@ -230,7 +230,7 @@ export default class Picker extends View {
         return h_flex().px(10).pt(10).pb(3).gap(8).items_center().text_size(11).font_semibold().text_color(t.dim)
           .child(partnerOf(r.w)
             ? div().size(18).flex_none().overflow_hidden().flex().items_center().justify_center()
-              .child(image(`mods/pokedex-agents/pokemon/${partnerOf(r.w)}.png`).size(24).flex_none())
+              .child(image(`mods/pokedex-agents/pokemon/${(shared("pokedex.game")?.shiny ?? []).includes(partnerOf(r.w)) ? "shiny/" : ""}${partnerOf(r.w)}.png`).size(24).flex_none())
             : h_flex().size(18).rounded(5).bg(spaceColor(t, r.w)).items_center().justify_center().text_size(10.5).font_bold().text_color("#ffffff").child([...r.w.name][0]?.toUpperCase() ?? "?"))
           .child(r.w.name);
       }
@@ -279,7 +279,7 @@ export default class Picker extends View {
         .child(this.glyph(t, r.ctx.status))
         .child(pet
           ? div().size(24).flex_none().rounded(4).bg(C.panel).overflow_hidden().flex().items_center().justify_center()
-            .child(image(`mods/pokedex-agents/pokemon/${pet}.png`).size(30).flex_none())
+            .child(image(`mods/pokedex-agents/pokemon/${(shared("pokedex.game")?.shiny ?? []).includes(pet) ? "shiny/" : ""}${pet}.png`).size(30).flex_none())
           : h_flex().size(20).mx(2).flex_none().rounded(5).bg(spaceColor(t, r.w)).items_center().justify_center().text_size(10.5).font_bold().text_color("#ffffff").child([...r.w.name][0]?.toUpperCase() ?? "?"))
         .child(div().flex_none().max_w(210).truncate().font_semibold().text_color(C.cream).child(r.w.name))
         .child(div().flex_1().min_w(0).truncate().text_color(here ? C.lcd : C.muted).when(here, (d) => d.font_semibold()).child(r.ctx.name))

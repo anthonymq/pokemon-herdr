@@ -479,7 +479,7 @@ export default class Spaces extends View {
             .rounded(3).bg(on ? INK + "14" : SCREEN_PANEL)
             .flex().items_center().justify_center()
             .tooltip(`Mascot: #${String(pet).padStart(3, "0")}`)
-            .child(image(`mods/pokedex-agents/pokemon/${pet}.png`).size(30).flex_none())))
+            .child(image(`mods/pokedex-agents/pokemon/${(shared("pokedex.game")?.shiny ?? []).includes(pet) ? "shiny/" : ""}${pet}.png`).size(30).flex_none())))
           .child(div().min_w(0).truncate().font_family(PX).text_size(15).line_height("15px")
             .text_color(on ? INK : CREAM).child(w.name))
           .when(Boolean(nth), el => el.child(div().flex_none().px(3).rounded(2)
