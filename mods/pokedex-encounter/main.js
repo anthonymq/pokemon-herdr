@@ -327,13 +327,14 @@ export default class PokedexEncounter extends View {
     const left = { poke: e?.balls ?? 0, great: bag.great ?? 0, ultra: bag.ultra ?? 0 };
     const rate = (ball) => e ? throwRate(e, ball) : 0;
 
-    const triggerAct = (action, ...args) => {
+    const triggerAct = (eventCx, action, ...args) => {
       if (this.busy || index < 0) return;
       this.busy = true;
       this.last = e;
       this.pick = null;
       this.error = null;
-      cx.spawn(async (cx) => {
+      eventCx.notify();
+      eventCx.spawn(async (cx) => {
         try {
           const r = await call(action, ...args, index);
           this.result = action === "runAway" ? "left" : r;
@@ -343,7 +344,7 @@ export default class PokedexEncounter extends View {
         cx.notify();
       });
     };
-    const act = (action, ...args) => (_ev, _cx) => triggerAct(action, ...args);
+    const act = (action, ...args) => (_ev, eventCx) => triggerAct(eventCx, action, ...args);
 
     const statusText = this.error ? this.error
       : this.result === "missed" ? SAY.missed(name, e?.balls)
@@ -388,20 +389,24 @@ export default class PokedexEncounter extends View {
       .when(!embedded, el => el.border(1.5).border_color(C.frame).rounded(10).shadow_lg())
       .text_color(C.cream).font_family("Geist")
       .track_focus(this.handle)
-      .on_size_change((size, cx) => { this.width = size.width / (Number(settings().zoom) || 1); cx.notify(); })
-      .on_key_down((ev, cx) => {
+      .on_mouse_down("left", () => this.handle.focus())
+      .on_size_change((size, eventCx) => {
+        this.width = size.width / (Number(settings().zoom) || 1);
+        eventCx.notify();
+      })
+      .on_key_down((ev, eventCx) => {
         if (ev.keystroke === "escape" && embedded) {
           close();
-          cx.stop_propagation();
+          eventCx.stop_propagation();
           return;
         }
-        if (ev.keystroke === "1" && e && !ended && left.poke > 0) { triggerAct("throwBall", "poke"); cx.stop_propagation(); return; }
-        if (ev.keystroke === "2" && e && !ended && left.great > 0) { triggerAct("throwBall", "great"); cx.stop_propagation(); return; }
-        if (ev.keystroke === "3" && e && !ended && left.ultra > 0) { triggerAct("throwBall", "ultra"); cx.stop_propagation(); return; }
-        if (ev.keystroke === "r" && e && !ended) { triggerAct("runAway"); cx.stop_propagation(); return; }
+        if (ev.keystroke === "1" && e && !ended && left.poke > 0) { triggerAct(eventCx, "throwBall", "poke"); eventCx.stop_propagation(); return; }
+        if (ev.keystroke === "2" && e && !ended && left.great > 0) { triggerAct(eventCx, "throwBall", "great"); eventCx.stop_propagation(); return; }
+        if (ev.keystroke === "3" && e && !ended && left.ultra > 0) { triggerAct(eventCx, "throwBall", "ultra"); eventCx.stop_propagation(); return; }
+        if (ev.keystroke === "r" && e && !ended) { triggerAct(eventCx, "runAway"); eventCx.stop_propagation(); return; }
         if (ev.keystroke === "enter") {
-          if (ended && e) { this.result = null; this.last = null; this.error = null; cx.notify(); cx.stop_propagation(); }
-          else if (!e) { close(); cx.stop_propagation(); }
+          if (ended && e) { this.result = null; this.last = null; this.error = null; eventCx.notify(); eventCx.stop_propagation(); }
+          else if (!e) { close(); eventCx.stop_propagation(); }
         }
       })
       // Native Silph OS Battle Visor Header
