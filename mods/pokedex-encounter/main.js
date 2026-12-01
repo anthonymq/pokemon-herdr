@@ -4,29 +4,26 @@ import { props, closeOverlay } from "herdr";
 import { game, throwRate, nameOf, ITEMS, ENCOUNTER_MS, WILD_MAX } from "./game.js";
 import { call } from "./server.js";
 
-// Kanto MK-I Wild Battle Arena palette
+// Silph OS Wild Battle Arena palette (native in-screen card matching Trainer & Encyclopedia)
 const C = {
   crimson: "#c41e3a",
-  crimsonDark: "#7a0e22",
-  crimsonDeep: "#4d0815",
   crimsonHi: "#e8475f",
-  bezelHi: "#f8f4ea",
   key: "#252a30",
   keyHi: "#3b424b",
   keyEdge: "#14171b",
+  surface: "#0c1713",
+  header: "#13231d",
   screenDeep: "#0e1a15",
   screen: "#13221c",
   panel: "#192e25",
   raised: "#234033",
   line: "#2b4d3e",
+  frame: "#356352",
   lcd: "#d6ecb6",
   lcdShade: "#b5d191",
   ink: "#173026",
   cream: "#f8f2e4",
-  creamSoft: "#f5c2ca",
   cyan: "#2cc8ff",
-  lensRim: "#0c6ba3",
-  lensGlint: "#e8fbff",
   muted: "#96b0a0",
   dim: "#658072",
   gold: "#f0c75e",
@@ -63,12 +60,10 @@ export default class PokedexEncounter extends View {
     return game().wild.filter((e) => e.staying || Date.now() - e.at <= ENCOUNTER_MS);
   }
 
-  miniLens() {
-    return div().size(24).flex_none().rounded(12).bg(C.crimsonDeep).p(2)
-      .child(div().size_full().rounded(10).bg(C.bezelHi).p(1.5)
-        .child(div().size_full().rounded(8).bg(C.lensRim).p(1.5)
-          .child(div().relative().size_full().rounded(7).bg(C.cyan)
-            .child(div().absolute().top(1.5).left(2).w(4.5).h(3).rounded(3).bg(C.lensGlint)))));
+  radarBadge() {
+    return div().size(26).flex_none().rounded(6).bg(C.surface).border_1().border_color(C.line)
+      .flex().items_center().justify_center()
+      .child(image(`${ART}/pokeball.svg`).size(16).flex_none());
   }
 
   ballButton(id, ballKey, count, odds, onClick, primary, disabled = false) {
@@ -155,19 +150,21 @@ export default class PokedexEncounter extends View {
       : e ? `Base catch rate ${odds("poke")} with a Poke Ball` : "";
 
     return v_flex().id("pokedex-encounter").size_full().overflow_hidden()
-      .bg(C.screenDeep).border(3).border_color(C.crimson).rounded(10)
+      .bg(C.surface).border(1.5).border_color(C.frame).rounded(10).shadow_lg()
       .text_color(C.cream).font_family("Geist")
-      // Crimson Hardware Top Lid
-      .child(v_flex().flex_none().bg(C.crimson).border_b(2).border_color(C.crimsonDeep)
-        .child(div().h(1.5).w_full().bg(C.crimsonHi).opacity(0.75))
-        .child(h_flex().h(40).px(12).gap(8).items_center()
-          .child(this.miniLens())
-          .child(div().flex_1().font_family(PIXEL).text_size(16).text_color(C.cream).child("WILD ENCOUNTER"))
-          .child(div().px(6).py(2).rounded(4).bg(C.crimsonDark).border_1().border_color(C.crimsonDeep)
-            .font_family(PIXEL).text_size(11).text_color(list.length ? C.ledAmber : C.creamSoft).child(`${list.length}/${WILD_MAX}`))
-          .when(Boolean(overlay), el => el.child(div().id("enc-x").size(24).flex().items_center().justify_center()
-            .rounded(4).bg(C.key).border_1().border_color(C.keyEdge).cursor_pointer()
-            .hover(el => el.bg(C.ledRed)).on_click(close)
+      // Silph OS Battle Visor Header (no duplicate crimson hardware lid)
+      .child(v_flex().flex_none().bg(C.header).border_b(1).border_color(C.line)
+        .child(div().h(2).w_full().bg(list.length ? C.gold : C.cyan))
+        .child(h_flex().h(42).px(12).gap(8).items_center()
+          .child(this.radarBadge())
+          .child(v_flex().flex_1().min_w(0).gap(1)
+            .child(div().truncate().font_family(PIXEL).text_size(16).line_height("16px").text_color(C.cream).child("WILD ENCOUNTER"))
+            .child(div().text_size(9).font_semibold().text_color(C.muted).child("SILPH OS / TALL GRASS RADAR")))
+          .child(div().px(6).py(2).rounded(4).bg(C.surface).border_1().border_color(C.line)
+            .font_family(PIXEL).text_size(11).text_color(list.length ? C.ledAmber : C.muted).child(`${list.length}/${WILD_MAX}`))
+          .when(Boolean(overlay), el => el.child(div().id("enc-x").size(26).flex().items_center().justify_center()
+            .rounded(5).bg(C.panel).border_1().border_color(C.line).cursor_pointer()
+            .hover(el => el.bg(C.crimson).border_color(C.crimsonHi)).on_click(close)
             .child(svg("mods/pane/close.svg").size(11).text_color(C.cream))))))
       // Battle Arena Body
       .child(v_flex().flex_1().min_h(0).p(12).gap(8).items_center()
