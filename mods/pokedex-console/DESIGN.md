@@ -35,48 +35,49 @@ and crimson hardware overlay lids evoke a Gen 1 Pokedex without fake telemetry.
 
 ## Layout
 Layout: coding workspace - fixed device controls beside bounded working
-regions -> native fixed-sidebar shell; scroll owners: spaces list and agent
-list independently; the terminal owns its own history. No scrolling ancestor
-around the complete workspace.
+regions -> native open-clamshell Pokedex shell; scroll owners: spaces list and
+agent list independently; the terminal owns its own history. No scrolling
+ancestor around the complete workspace.
 
-Sidebar: 308px default, 76px compact, draggable to 440px. Brand visor (122px)
-at top, Projects (weight 1.05, min 140) above Agents (weight 1.35, min 180),
-a 50px Trainer + Settings control footer at bottom. Main: fixed cartridge tab
-bar (48px), flexible active tab (10px pane radius, cyan focus ring, 0.18 veil
-on unfocused split panes, 36px telemetry visor header), fixed Kanto telemetry
-strip (32px), and an auto-hiding bottom-right Kanto Field HUD (`pokedex-alerts`).
-Preserve Files and Changes stack IDs for existing panel logic and keyboard commands.
+Sidebar: 308px default, 76px compact spine (`< 115px`), slim tier (`115–219px`),
+draggable to 440px. Brand visor (122px) at top, Projects (weight 1.05, min 140)
+above Agents (weight 1.35, min 180), a 50px Trainer + Settings control footer at
+bottom. Center: 14px cylindrical 3D barrel hinge (`pokedex-console`, role `hinge`).
+Right flap: fixed cartridge tab bar (48px), recessed optical Silph OS screen
+housing (`work-bezel` -> `work-screen-frame` -> `screen` stack hosting `work-body`
+with terminal panes + `pokedex-files`/`pokedex-changes`, `trainer-screen`,
+`collection-screen`, and `encounter-screen`), bottom crimson hardware control
+deck (34px), and an auto-hiding bottom-right Kanto Field HUD (`pokedex-alerts`)
+that appears only on `work-body`. Preserve `files` and `changes` stack IDs for
+existing panel logic and keyboard commands.
 
 ## Components and states
 - Brand visor: multi-ring cobalt/cyan scanner dome (opens command palette; pulses
   while any agent works), 3 Gen 1 jewel LEDs (blocked red, working amber, online
-  green), `MK-I` stamp, responsive 3-part stepped diagonal lid contour, and macOS
-  traffic-light clearance.
+  green), `MK-I` stamp, live `ACTIVE`/`READY`/`ALERT`/`STANDBY` micro-pill,
+  pixel-aligned 3-part stepped diagonal lid contour, and macOS traffic-light clearance.
 - Spaces screen: titanium-ivory Gen 1 bezel with twin red top micro-LEDs, recessed
   dark-emerald screen, non-clipping machine header, backlit sage-LCD active row
   with cyan left laser bar, red bottom power LED, and 3 speaker vents.
 - Agents deck: obsidian-emerald `KANTO DEX` cartridge bar with Pokeball icon and
-  live progress meter; beveled sage-LCD monitor tiles with Pokeball watermarks,
-  top focus/alert accent strips, floating status jewels, and dark-emerald
-  nameplates. Preserve agent ordering, subagents, pinning, sort/view popup, and
-  76px compact rail.
+  live progress meter; beveled sage-LCD monitor tiles (up to 12 idle agents stay
+  as full 3-column tiles before collapsing to compact micro-cartridges) with
+  Pokeball watermarks, top focus/alert accent strips, floating status jewels,
+  and dark-emerald nameplates. Preserve agent ordering, subagents, pinning,
+  sort/view popup, and 76px compact spine.
 - Tabs & pane visor: warm-ivory optical active cartridge tabs with top cyan accent
-  bar, charcoal hardware `+` / `FILES` / `CHANGES` / window buttons; dark-emerald
-  pane headers with normalized `~` folders (POSIX and Windows `\`), mascot
-  micro-sockets, sage-LCD program badges, animated status pills, and hover actions.
-- Kanto Field HUD & Overlays: bottom-right floating HUD hides completely (0x0) when
-  all agents are clear and the tall grass is empty; surfaces bobbing wild Pokemon
-  radar cards and blocked/done agent chips when active, with a compact pill tuck
-  toggle. The Trainer License (`1080x680`) and Kanto Pokedex (`1040x680`) open as
-  native obsidian-emerald Silph OS screens (`#0c1713` / `#0e1a15` with a 2px cyan
-  top optical rail matching the terminal pane visors, avoiding duplicate crimson
-  hardware shells): the Pokedex pairs a left sage-LCD optical specimen monitor
-  (`meta.js` Gen 1 types, clickable evolution lineage with Eevee's 3-way stone
-  split, field log, live training XP / scanner signal) with a 6-column 151
-  catalog, while the Trainer License pairs a sage-LCD Lead portrait passport,
-  quests, gym challenge, and item bag with a 6-slot Battle Party roster and 4x2
-  museum-velvet Kanto Badge Case. Wild Encounter battle arena, Quick Scan picker,
-  and arrival toast remain compact encounter/picker dialogs.
+  bar (plus active Silph OS screen indicator pill when viewing Trainer, Kanto Dex,
+  or Encounter), charcoal hardware `+` / `FILES` / `CHANGES` / window buttons;
+  dark-emerald pane headers with normalized `~` folders (POSIX and Windows `\`),
+  mascot micro-sockets, sage-LCD program badges, animated status pills, and hover actions.
+- Kanto Field HUD & Screens: bottom-right floating HUD hides completely (0x0) when
+  all agents are clear and the tall grass is empty, and hides automatically when
+  viewing embedded Silph OS screens; surfaces bobbing wild Pokemon radar cards and
+  blocked/done agent chips on `work-body`. Trainer License (`pokedex-trainer`),
+  Kanto Pokedex (`pokedex-collection`), and Wild Encounter Battle Arena
+  (`pokedex-encounter`) render natively inside the right-flap Silph OS display
+  with optical reticles, Gen 1 type pills, SVG streak flames, and crimson-trimmed
+  Quick Scan picker (`pokedex-picker`) and arrival toast (`pokedex-toast`).
 - No render timers for decorative motion; use native GPUI `.loop(...)` and `.spin(...)`.
 
 ## Verification

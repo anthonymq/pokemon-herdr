@@ -269,14 +269,16 @@ export default class PokedexFiles extends View {
     for (const entry of this.entries.get(prefix) ?? []) {
       if (out.length >= TOTAL) break;
       const path = prefix ? `${prefix}/${entry.name}` : entry.name, open = this.folders.has(path), mark = this.marks[`${this.root}/${path}`];
-      out.push(h_flex().id(`file-${path}`).h(27).flex_none().pl(8 + depth * 18).pr(8).gap(7).items_center().rounded(5).cursor_pointer()
+      const markColor = mark === "A" ? C.ledGreen : mark === "D" || mark === "U" ? C.ledRed : C.ledAmber;
+      out.push(h_flex().id(`file-${path}`).h(27).flex_none().pl(8 + depth * 16).pr(8).gap(7).items_center().rounded(5).cursor_pointer()
         .hover(s => s.bg(C.panel))
         .on_click((_e, cx) => entry.dir ? this.toggle(path, cx) : this.show(path, cx))
+        .when(depth > 0, el => el.child(div().w(1).h(16).flex_none().bg(C.lineDim)))
         .child(entry.dir ? svg(`mods/files/chevron-${open ? "down" : "right"}.svg`).size(12).flex_none().text_color(C.cyan) : div().w(12).flex_none())
         .child(svg(`mods/files/${entry.dir ? "folder" : "file"}.svg`).size(14).flex_none().text_color(entry.dir ? C.lcd : C.muted))
         .child(div().flex_1().min_w(0).truncate().text_color(C.cream).child(entry.name))
-        .when(Boolean(mark), el => el.child(div().px(4).rounded(3).bg(C.screen).text_size(10.5).font_semibold()
-          .text_color(mark === "A" ? C.ledGreen : mark === "D" || mark === "U" ? C.ledRed : C.ledAmber).child(mark))));
+        .when(Boolean(mark), el => el.child(div().px(4).py(0.5).rounded(3).bg(C.screen).border_1().border_color(markColor + "66")
+          .font_family(PX).text_size(10.5).line_height("11px").text_color(markColor).child(mark))));
       if (entry.dir && open) this.rows(path, depth + 1, out);
     }
     return out;
@@ -287,6 +289,7 @@ export default class PokedexFiles extends View {
     else this.refreshIfDue(cx);
     const font = this.code ? settings() : null;
     const folderName = this.root?.split(/[\\/]/).pop() ?? "";
+    const fileExt = this.file && this.file.includes(".") ? this.file.split(".").pop().toUpperCase() : null;
     return v_flex().id("files").size_full().min_h(0).rounded(0).overflow_hidden()
       .bg(C.screenDeep).text_color(C.cream).text_size(12.5).font_family("Geist")
       // 34px Silph OS Visor Header matching pokedex-pane
@@ -299,6 +302,8 @@ export default class PokedexFiles extends View {
         .child(svg("mods/files/file.svg").size(13).flex_none().text_color(C.cyan))
         .child(div().flex_none().px(6).py(1.5).rounded(4).bg(C.lcd).border_1().border_color(C.lcd)
           .font_family(PX).text_size(14).line_height("14px").text_color(C.ink).child("FILES"))
+        .when(Boolean(fileExt), el => el.child(div().flex_none().px(5).py(1).rounded(3).bg(C.panel).border_1().border_color(C.line)
+          .font_family(PX).text_size(10).text_color(C.cyan).child(fileExt)))
         .child(div().flex_1().min_w(0).truncate().text_right().text_size(11.5).text_color(C.muted).child(this.file ?? folderName))
         .child(div().id("files-close").size(22).flex_none().flex().items_center().justify_center().rounded(4)
           .bg(C.panel).border_1().border_color(C.line).text_color(C.cream).cursor_pointer().tooltip("Hide Files panel")
@@ -306,7 +311,10 @@ export default class PokedexFiles extends View {
           .on_click(() => run("layout.hide", { id: "panel" }))
           .child(svg("mods/pokedex-pane/close.svg").size(11))))
       .when(!this.file, el => el.child(v_flex().id("files-tree").flex_1().min_h(0).overflow_y_scrollbar().p(6).children(this.rows("", 0, []))
-        .when(Boolean(this.error) || !this.entries.get("")?.length, el => el.child(div().p(8).text_size(12).text_color(C.muted).child(this.error || (this.loading ? "Loading files…" : this.root ? "No files" : "No folder"))))
+        .when(Boolean(this.error) || !this.entries.get("")?.length, el => el.child(v_flex().flex_1().items_center().justify_center().p(16).gap(6)
+          .child(svg("mods/files/folder.svg").size(24).text_color(C.dim))
+          .child(div().font_family(PX).text_size(13).text_color(C.cream).child(this.error ? "READ ERROR" : this.loading ? "SCANNING FILES" : this.root ? "EMPTY FOLDER" : "NO FOLDER"))
+          .child(div().text_size(11).text_color(C.muted).child(this.error || (this.loading ? "Reading directory entries..." : this.root ? "No visible files in this directory." : "Select a terminal with an active folder.")))))
         .when(this.limited, el => el.child(div().p(8).text_size(11).text_color(C.dim).child("File list limited to 500 entries per folder and 5,000 total")))))
       .when(Boolean(this.file), el => el.child(this.code
         ? Editor.new(this.code).font_family(font.font_family).text_size(font.font_size).flex_1().min_h(0)

@@ -295,7 +295,7 @@ export default class PokedexChanges extends View {
 
   diffRow({ kind, number, text }, size) {
     const height = rowHeight(size);
-    if (kind === "@") return div().w_full().px(12).h(height).flex_none().truncate().bg(C.panel).text_color(C.cyan).child(text);
+    if (kind === "@") return div().w_full().px(12).h(height).flex_none().truncate().bg(C.panel).border_t(1).border_b(1).border_color(C.lineDim).text_color(C.cyan).child(text);
     return h_flex().w_full().h(height).flex_none().gap(10)
       .when(kind === "+", (e) => e.bg(C.ledGreen + "18"))
       .when(kind === "-", (e) => e.bg(C.ledRed + "18"))
@@ -328,18 +328,29 @@ export default class PokedexChanges extends View {
           .hover(s => s.bg(C.ledRed).border_color(C.ledRed).text_color("#ffffff"))
           .on_click(() => run("layout.hide", { id: "panel" }))
           .child(svg("mods/pokedex-pane/close.svg").size(11))))
-      .child(div().flex_1().min_h(44).max_h(this.files.length * 28 + 12).relative().border_b(1).border_color(C.lineDim)
+      .child(div().flex_1().min_h(96).max_h(this.files.length ? (this.files.length * 28 + 14) : 140).relative().border_b(1).border_color(C.lineDim)
         .child(v_flex().id("changes-list").absolute().inset_0().overflow_y_scroll().p(6).children(this.files.map((f) => {
           const parts = f.path.split("/"), name = parts.pop();
+          const badgeCol = f.status === "A" ? C.ledGreen : f.status === "D" || f.status === "U" ? C.ledRed : C.ledAmber;
           return h_flex().id(`change-${f.path}`).h(27).flex_none().px(8).gap(8).items_center().rounded(5).cursor_pointer()
-            .when(this.open === f.path, (e) => e.bg(C.raised))
+            .when(this.open === f.path, (e) => e.bg(C.raised).border_l(2).border_color(C.cyan))
             .hover((s) => s.bg(C.panel))
             .on_click((_e, cx) => this.pick(f.path, cx))
-            .child(div().w(14).text_size(11).font_semibold().text_color(f.status === "A" ? C.ledGreen : f.status === "D" || f.status === "U" ? C.ledRed : C.ledAmber).child(f.status))
+            .child(div().w(16).h(16).flex_none().rounded(3).bg(C.screen).border_1().border_color(badgeCol + "66")
+              .flex().items_center().justify_center().font_family(PX).text_size(10.5).text_color(badgeCol).child(f.status))
             .child(h_flex().flex_1().min_w(0).child(div().text_color(C.dim).truncate().child(parts.length ? parts.join("/") + "/" : "")).child(div().max_w(260).min_w(0).truncate().text_color(C.cream).child(name)))
             .when(f.add > 0, (e) => e.child(div().text_size(11).text_color(C.ledGreen).child(`+${f.add}`)))
             .when(f.del > 0, (e) => e.child(div().text_size(11).text_color(C.ledRed).child(`−${f.del}`)));
-        })).when(!this.files.length, (e) => e.child(div().p(8).text_color(C.muted).child(this.error || (this.loading ? "Loading changes…" : this.root ? "No uncommitted changes" : "No folder")))))
+        })).when(!this.files.length, (e) => e.child(v_flex().size_full().items_center().justify_center().p(12).gap(6)
+          .child(svg("mods/changes/changes.svg").size(22).text_color(this.error ? C.ledAmber : C.dim))
+          .child(div().font_family(PX).text_size(13).text_color(C.cream)
+            .child(this.error === "Not a git repository" ? "NO GIT REPOSITORY" : this.loading ? "SCANNING CHANGES" : this.root ? "WORKING TREE CLEAN" : "NO FOLDER"))
+          .child(div().text_size(11).text_color(C.muted)
+            .child(this.error && this.error !== "Not a git repository" ? this.error
+              : this.error === "Not a git repository" ? "Focus a terminal inside a git repo to inspect diffs."
+              : this.loading ? "Checking repository status..."
+              : this.root ? "No uncommitted changes in this repository."
+              : "No active working directory.")))))
         .child(Scrollbar.vertical("changes-list").absolute().inset_0()))
       .when(this.limited, el => el.child(div().px(12).py(4).text_size(11).text_color(C.dim).child("Showing the first 1,000 changed files")))
       .child(div().flex_1().min_h(0).relative().font_family(settings().font_family ?? "JetBrains Mono").text_size(size)

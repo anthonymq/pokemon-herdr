@@ -3,7 +3,24 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { agents, spaces, terminals, run, hc, theme, settings, props, closeOverlay, shared, setShared, home, exec } from "herdr";
+import { agents, spaces, terminals, run, hc, theme, settings, props, closeOverlay, shared, setShared, home, exec, layout } from "herdr";
+
+function findNode(node, id) {
+  if (!node) return null;
+  if (node.id === id) return node;
+  for (const c of node.children ?? []) {
+    const hit = findNode(c, id);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+function ensureWorkspaceScreen() {
+  const root = layout();
+  if ((findNode(root?.root ?? root, "screen")?.active ?? "work-body") !== "work-body") {
+    run("layout.select", { stack: "screen", child: "work-body" });
+  }
+}
 
 const MARK = { ansi6: "#2cc8ff", ansi3: "#f08a4b", ansi4: "#5b8def", ansi5: "#9b7cf6", ansi2: "#4ce68a", ansi1: "#e85d8a" };
 const PROJECT_COLORS = ["ansi6", "ansi3", "ansi4", "ansi5", "ansi2", "ansi1"];
@@ -167,6 +184,7 @@ export default class Picker extends View {
       return;
     }
     this.close();
+    ensureWorkspaceScreen();
     if (r.kind === "create") {
       const path = /^(~(\/|$)|\/)/.test(r.text);
       run("space.new", path ? { folder: r.text.replace(/^~/, home()) } : { name: r.text });
@@ -273,12 +291,12 @@ export default class Picker extends View {
       const pet = partnerOf(r.w);
       return h_flex().id(`pk-${r.ctx.id}`).mx(2).px(10).h(34).rounded(6).gap(9).items_center().cursor_pointer()
         .border_l(3).border_color(on ? C.cyan : C.screenDeep)
-        .when(on, (el) => el.bg(C.raised))
-        .hover((s) => s.bg(C.raised))
+        .when(on, (el) => el.bg("#1d382c"))
+        .hover((s) => s.bg("#1d382c"))
         .on_click(() => this.go(r))
         .child(this.glyph(t, r.ctx.status))
         .child(pet
-          ? div().size(24).flex_none().rounded(4).bg(C.panel).overflow_hidden().flex().items_center().justify_center()
+          ? div().size(24).flex_none().rounded(4).bg(C.panel).border_1().border_color(C.line).overflow_hidden().flex().items_center().justify_center()
             .child(image(`mods/pokedex-agents/pokemon/${(shared("pokedex.game")?.shiny ?? []).includes(pet) ? "shiny/" : ""}${pet}.png`).size(30).flex_none())
           : h_flex().size(20).mx(2).flex_none().rounded(5).bg(spaceColor(t, r.w)).items_center().justify_center().text_size(10.5).font_bold().text_color("#ffffff").child([...r.w.name][0]?.toUpperCase() ?? "?"))
         .child(div().flex_none().max_w(210).truncate().font_semibold().text_color(C.cream).child(r.w.name))

@@ -157,7 +157,7 @@ export default class Pane extends View {
       .child(div().flex_1().min_w(0).truncate().text_size(11.5).text_color(p.focused ? C.cream + "d4" : C.muted).child(folder(p.cwd)))
       // Git branch telemetry badge
       .when(Boolean(p.branch), el => el.child(h_flex().flex_none().max_w(180).h(20).px(7).items_center().rounded(4)
-        .bg(C.panel).border_1().border_color(C.line)
+        .bg(C.screenDeep).border_1().border_color(C.line)
         .child(div().truncate().text_size(11).font_semibold().text_color(C.cyan).child(`\u2387 ${p.branch}`))))
       // Status telemetry pill
       .when(Boolean(st), el => el.child(this.statusPill(st)))

@@ -82,7 +82,14 @@ export default class Tabs extends View {
     const stop = (_e, cx) => cx.stop_propagation();
     const root = layout(), sidebar = find(root, "sidebar"), w = window();
     const screenNode = find(root?.root ?? root, "screen");
-    const inWorkspace = (screenNode?.active ?? "work-body") === "work-body";
+    const activeScreenId = screenNode?.active ?? "work-body";
+    const inWorkspace = activeScreenId === "work-body";
+    const SCREEN_LABELS = {
+      "trainer-screen": { label: "TRAINER", color: C.ledGreen },
+      "collection-screen": { label: "KANTO DEX", color: C.cyan },
+      "encounter-screen": { label: "ENCOUNTER", color: C.ledAmber },
+    };
+    const screenMeta = SCREEN_LABELS[activeScreenId] ?? null;
     const ensureWorkspace = () => {
       if (!inWorkspace) run("layout.select", { stack: "screen", child: "work-body" });
     };
@@ -116,8 +123,8 @@ export default class Tabs extends View {
           else run("tab.select", { id: c.id });
         })
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: c.id, space: space.id } } }); })
-        // Top optical accent edge on active cartridge tab
-        .child(div().h(2.5).w_full().flex_none().bg(c.active ? (prefix ? C.ledAmber : C.cyan) : C.crimsonHi + "33"))
+        // Top optical accent edge on active cartridge tab (softens when a full-screen Silph OS mode is showing)
+        .child(div().h(2.5).w_full().flex_none().bg(c.active ? (prefix ? C.ledAmber : inWorkspace ? C.cyan : C.cyan + "66") : C.crimsonHi + "33"))
         .child(h_flex().flex_1().px(11).gap(7).items_center().text_size(12.5)
           .text_color(c.active ? C.ink : C.ivory)
           .when(Boolean(program?.icon), el => el.child(program.tint
@@ -169,6 +176,15 @@ export default class Tabs extends View {
         .child(h_flex().id("tab-scroll").flex_1().min_w(0).h_full().items_center().gap(5).overflow_x_scrollbar().track_scroll(this.scroll)
           .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } })
           .children(shown.map(item)))
+        .when(Boolean(screenMeta), el => el.child(h_flex().id("tab-screen-pill").h(28).px(9).gap(6).flex_none().items_center()
+          .rounded(6).bg("#0e1a15").border_1().border_color(screenMeta.color + "99").border_b(2)
+          .cursor_pointer().tooltip("Return to terminals")
+          .hover(s => s.bg("#182c24").border_color(C.cyan))
+          .on_mouse_down("left", stop)
+          .on_click(() => ensureWorkspace())
+          .child(div().size(6).rounded(3).bg(screenMeta.color).flex_none())
+          .child(div().font_family("PxPlus IBM VGA 8x16").text_size(11.5).line_height("12px").text_color(C.ivory).child(screenMeta.label))
+          .child(svg("mods/pane/close.svg").size(10).flex_none().text_color(C.creamSoft))))
         .child(hardwareIconBtn("tab-new", div().text_size(15).font_semibold().child("+"),
           () => { ensureWorkspace(); openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 }); }, false, "New terminal or agent"))
         .when(enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))
