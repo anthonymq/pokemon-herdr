@@ -125,14 +125,16 @@ export default class PokedexTrainer extends View {
       .child(div().h(h).rounded(3).bg(fill).w(`${pct}%`));
   }
 
-  statCard(label, value, note, accent) {
+  statCard(label, value, note, accent, iconSvg = null) {
     return v_flex().flex_1().min_w(0).overflow_hidden().rounded(5)
       .bg(C.screen).border_1().border_color(C.line)
       .child(div().h(2).w_full().bg(accent))
       .child(v_flex().px(7).py(4).gap(1)
-        .child(div().text_size(8.5).font_semibold().text_color(C.muted).child(label.toUpperCase()))
+        .child(h_flex().gap(3).items_center()
+          .when(Boolean(iconSvg), el => el.child(svg(iconSvg).size(9.5).flex_none().text_color(accent)))
+          .child(div().text_size(8.5).font_semibold().text_color(C.muted).child(label.toUpperCase())))
         .child(h_flex().min_w(0).gap(3).items_end()
-          .child(div().flex_none().font_family(PIXEL).text_size(14).line_height("14px").text_color(C.cream).child(String(value)))
+          .child(div().flex_none().font_family(PIXEL).text_size(15).line_height("15px").text_color(C.cream).child(String(value)))
           .when(Boolean(note), el => el.child(div().min_w(0).truncate().text_size(9).text_color(C.muted).child(note)))));
   }
 
@@ -148,13 +150,14 @@ export default class PokedexTrainer extends View {
     return h_flex().flex_none().p(10).gap(12).items_center().rounded(8)
       .bg(C.panel).border_1().border_color(C.line)
       // Clean Optical Sage-LCD Lead Portrait Glass (no fake mini-device plastic bezel)
-      .child(v_flex().w(86).h(88).flex_none().rounded(7).overflow_hidden()
+      .child(v_flex().w(90).h(92).flex_none().rounded(7).overflow_hidden()
         .bg(lead ? C.lcd : C.screen).border(1.5).border_color(lead ? C.gold : C.line)
         .child(div().relative().flex_1().w_full().flex().items_center().justify_center().overflow_hidden()
-          .child(image(`${ART}/${lead ? "pokeball-watermark" : "pokeball-watermark-light"}.svg`).absolute().size(56).opacity(0.85))
-          .when(Boolean(lead), el => el.child(div().absolute().bottom(6).w(56).h(10).rounded(5).bg(C.lcdShade)))
+          .child(image(`${ART}/specimen-reticle.svg`).absolute().w(86).h(48).opacity(lead ? 0.5 : 0.25))
+          .child(image(`${ART}/${lead ? "pokeball-watermark" : "pokeball-watermark-light"}.svg`).absolute().size(58).opacity(0.82))
+          .when(Boolean(lead), el => el.child(div().absolute().bottom(5).w(58).h(10).rounded(5).bg(C.lcdShade)))
           .child(lead
-            ? image(`mods/pokedex-agents/pokemon/${(shared("pokedex.game")?.shiny ?? []).includes(lead.id) ? "shiny/" : ""}${lead.id}.png`).size(60).mb(4).loop("top", { from: 0, to: -3, period: 1000 })
+            ? image(`mods/pokedex-agents/pokemon/${(shared("pokedex.game")?.shiny ?? []).includes(lead.id) ? "shiny/" : ""}${lead.id}.png`).size(68).mb(4).loop("top", { from: 0, to: -3, period: 1000 })
             : image(`${ART}/pokeball.svg`).size(28).opacity(0.8)))
         .child(h_flex().h(17).w_full().px(4).items_center().justify_center()
           .bg(lead ? C.ink : C.surface)
@@ -175,8 +178,8 @@ export default class PokedexTrainer extends View {
           .child(this.statCard("Caught", `${caught.length}/151`, g.shiny.length ? `${g.shiny.length}\u2726` : null, C.lcd))
           .child(this.statCard("Tasks", g.tasks, g.subtasks ? `+${g.subtasks}` : null, C.cyan))
           .child(streak
-            ? this.statCard("Streak", `${streak}d`, `best ${g.streak.best}${frozen}`, C.ledAmber)
-            : this.statCard("Streak", `${weekNow(g)}/${STREAK_NEED}`, `wk${frozen}`, C.ledAmber))
+            ? this.statCard("Streak", `${streak}d`, `best ${g.streak.best}${frozen}`, C.ledAmber, `${ART}/flame.svg`)
+            : this.statCard("Streak", `${weekNow(g)}/${STREAK_NEED}`, `wk${frozen}`, C.ledAmber, `${ART}/flame.svg`))
           .child(this.statCard("Wild", `${enc.caught}/${enc.seen}`, enc.fled ? `${enc.fled}f` : null, C.ledGreen))));
   }
 
@@ -347,7 +350,7 @@ export default class PokedexTrainer extends View {
   // Party Slot: Slot 1 (LEAD) shines in backlit sage-LCD with Gold crown bar; Slots 2-6 are sleek dark-emerald cartridges
   partySlot(m, i, g) {
     if (!m) {
-      return h_flex().id(`party-empty-${i}`).flex_1().min_w(0).px(9).gap(8).items_center().rounded(7)
+      return h_flex().id(`party-empty-${i}`).flex_1().min_w(0).h(57).px(9).gap(8).items_center().rounded(7)
         .bg(C.screen).border_1().border_color(C.lineSoft).cursor_pointer()
         .tooltip("Add a caught Pokemon to your party")
         .hover(s => s.bg(C.panel).border_color(C.cyan + "88"))
@@ -355,9 +358,11 @@ export default class PokedexTrainer extends View {
         .child(div().size(32).flex_none().rounded(16).bg(C.surface).border_1().border_color(C.lineSoft)
           .flex().items_center().justify_center()
           .child(image(`${ART}/pokeball.svg`).size(15).opacity(0.28)))
-        .child(v_flex().gap(1)
+        .child(v_flex().flex_1().min_w(0).gap(1)
           .child(div().font_family(PIXEL).text_size(10.5).text_color(C.dim).child(`SLOT ${i + 1}`))
-          .child(div().text_size(9.5).text_color(C.dim).child("Empty / + Add")));
+          .child(div().text_size(9.5).text_color(C.dim).child("Empty slot")))
+        .child(div().px(5).py(1.5).rounded(3).bg(C.panel).border_1().border_color(C.line)
+          .font_family(PIXEL).text_size(9.5).text_color(C.muted).child("+ ADD"));
     }
     const { into } = progress(m.xp);
     const stones = itemsFor(m.id, g).filter(x => x.have > 0);
@@ -402,7 +407,7 @@ export default class PokedexTrainer extends View {
           .child(image(`mods/pokedex-agents/pokemon/${(shared("pokedex.game")?.shiny ?? []).includes(m.id) ? "shiny/" : ""}${m.id}.png`).size(38).flex_none()))
         .child(v_flex().flex_1().min_w(0).gap(2.5)
           .child(h_flex().min_w(0).gap(5).items_center()
-            .child(div().min_w(0).truncate().font_semibold().text_size(11.5).text_color(C.cream).child(nameOf(m.id)))
+            .child(div().min_w(0).truncate().font_family(PIXEL).text_size(12.5).line_height("13px").text_color(C.cream).child(nameOf(m.id).toUpperCase()))
             .when(isShiny, el => el.child(div().flex_none().text_size(10.5).text_color(C.gold).child("\u2726")))
             .child(div().flex_1())
             .child(div().flex_none().px(4).rounded(3).bg(C.screen).font_family(PIXEL).text_size(10.5).text_color(C.lcd).child(`Lv${m.level}`)))
@@ -440,14 +445,17 @@ export default class PokedexTrainer extends View {
 
     const socket = (b) => {
       const earned = g.badges.includes(b.id);
-      return v_flex().id(`badge-${b.id}`).flex_1().min_w(0).py(5).px(4).gap(3).items_center().rounded(6)
-        .bg(earned ? "#14261e" : C.velvet).border_1().border_color(earned ? C.gold + "99" : "#1a2d25")
+      const gymMeta = GYMS.find(x => x.id === b.id);
+      const accent = gymMeta?.color ?? C.gold;
+      return v_flex().id(`badge-${b.id}`).flex_1().min_w(0).py(5).px(4).gap(2.5).items_center().rounded(6)
+        .bg(earned ? "#14261e" : C.velvet).border_1().border_color(earned ? accent + "cc" : accent + "28")
         .tooltip(`${b.name} Badge (${b.leader}) - ${b.goal}`)
         .child(div().size(36).flex_none().rounded(18)
-          .bg(earned ? "#1e382c" : "#0c1813").border_1().border_color(earned ? C.gold : "#22382e")
+          .bg(earned ? "#1e382c" : "#0c1813").border_1().border_color(earned ? accent : accent + "40")
           .flex().items_center().justify_center()
           .child(image(`mods/pokedex-trainer/badges/${b.id}.png`).size(26).flex_none().when(!earned, el => el.opacity(0.24))))
-        .child(div().max_w_full().truncate().font_family(PIXEL).text_size(9.5).text_color(earned ? C.cream : C.dim).child(b.name.toUpperCase()));
+        .child(div().max_w_full().truncate().font_family(PIXEL).text_size(9.5).text_color(earned ? C.cream : C.dim).child(b.name.toUpperCase()))
+        .child(div().max_w_full().truncate().text_size(8).font_semibold().text_color(earned ? accent : C.dim + "aa").child((b.leader ?? "").toUpperCase()));
     };
 
     return v_flex().flex_none().overflow_hidden().rounded(8)
@@ -502,13 +510,30 @@ export default class PokedexTrainer extends View {
     const gymView = v.gym || v.league || v.fame ? v : null;
     const narrowModal = this.width < 820;
 
-    const recentStrip = (prefix) => h_flex().flex_none().p(7).gap(5).items_center().overflow_hidden().rounded(7).bg(C.panel).border_1().border_color(C.line)
+    const pct = Math.round((caught.length / 151) * 100);
+    const serial = String(((g.tasks * 37) + (caught.length * 13) + 151) % 99999).padStart(5, "0");
+
+    const openDexFor = (id) => {
+      if (embedded) {
+        setShared("pokedex.collection.req", { seq: Date.now(), mode: "inspect", pokemon: id, returnTo: "trainer-screen" });
+        run("layout.select", { stack: "screen", child: "collection-screen" });
+      } else {
+        openOverlay({ mod: "pokedex-collection", kind: "dialog", width: 1040, height: 680, props: { pokemon: id } });
+      }
+    };
+
+    const recentStrip = (prefix) => h_flex().flex_none().p(7).gap(6).items_center().overflow_hidden().rounded(7).bg(C.panel).border_1().border_color(C.line)
       .when(g.recent.length === 0, el => el.child(div().py(4).text_size(11).text_color(C.muted).child("Nothing caught yet.")))
-      .children(g.recent.slice(0, 10).map(({ id }, i) => v_flex().id(`${prefix}-${i}-${id}`).w(44).py(3).flex_none().items_center().gap(1)
+      .children(g.recent.slice(0, 8).map(({ id }, i) => v_flex().id(`${prefix}-${i}-${id}`).w(62).py(4).px(3).flex_none().items_center().gap(1.5)
         .rounded(5).bg(C.screen).border_1().border_color(g.shiny.includes(id) ? C.gold : C.line)
-        .tooltip(`#${String(id).padStart(3, "0")} ${nameOf(id)}${g.shiny.includes(id) ? " (shiny)" : ""}`)
-        .child(image(`mods/pokedex-agents/pokemon/${(shared("pokedex.game")?.shiny ?? []).includes(id) ? "shiny/" : ""}${id}.png`).size(32))
-        .child(div().font_family(PIXEL).text_size(9).line_height("9px").text_color(g.shiny.includes(id) ? C.gold : C.muted)
+        .cursor_pointer()
+        .hover(s => s.bg(C.raised).border_color(g.shiny.includes(id) ? C.gold : C.cyan))
+        .on_click(() => openDexFor(id))
+        .tooltip(`#${String(id).padStart(3, "0")} ${nameOf(id)}${g.shiny.includes(id) ? " (shiny)" : ""} \u00b7 Inspect in Kanto Pokedex`)
+        .child(image(`mods/pokedex-agents/pokemon/${(shared("pokedex.game")?.shiny ?? []).includes(id) ? "shiny/" : ""}${id}.png`).size(34))
+        .child(div().max_w_full().truncate().text_size(9).font_semibold().text_color(g.shiny.includes(id) ? C.gold : C.cream)
+          .child(nameOf(id)))
+        .child(div().font_family(PIXEL).text_size(8.5).line_height("9px").text_color(g.shiny.includes(id) ? C.gold : C.muted)
           .child(`#${String(id).padStart(3, "0")}`))));
 
     const buildLeftColumn = () => v_flex().id("trainer-left-scroll").flex_1().h_full().min_w(0).min_h(0)
@@ -564,7 +589,11 @@ export default class PokedexTrainer extends View {
             .child(image(`${ART}/pokeball.svg`).size(17).flex_none()))
           .child(v_flex().flex_1().min_w(0).gap(1)
             .child(div().truncate().font_family(PIXEL).text_size(19).line_height("19px").text_color(C.cream).child("KANTO TRAINER LICENSE"))
-            .child(div().text_size(9.5).font_semibold().text_color(C.muted).child("INDIGO LEAGUE / OFFICIAL FIELD PASSPORT")))
+            .child(div().text_size(9.5).font_semibold().text_color(C.muted).child(`INDIGO LEAGUE / ID NO. ${serial}`)))
+          .child(h_flex().flex_none().h(26).px(9).gap(6).items_center().rounded(5).bg(C.surface).border_1().border_color(C.line)
+            .child(div().size(6).rounded(3).bg(caught.length === 151 ? C.gold : C.cyan).flex_none())
+            .child(div().font_family(PIXEL).text_size(12.5).text_color(C.cream).child(`${caught.length} / 151`))
+            .child(div().text_size(10.5).font_semibold().text_color(C.lcd).child(`${pct}%`)))
           .when(Boolean(this.message), el => el.child(div().flex_none().text_size(11).text_color(C.muted).child(this.message)))
           .when(embedded, el => el.child(this.link("trainer-back", "\u2190 Terminals", "Return to terminals (Esc)", () => this.closeScreen())))
           .child(this.button("trainer-share", "Share on X", "Post your progress on X (S)", (_e, cx) => { this.share(cx); cx.notify(); }))

@@ -33,7 +33,7 @@ const C = {
   ledAmber: "#ffc845",
   ledGreen: "#4ce68a",
 };
-const CELL_W = 104, CELL_H = 100;
+const CELL_W = 104, CELL_H = 104;
 const PIXEL = "PxPlus IBM VGA 8x16";
 const ART = "mods/pokedex-console/art";
 const isGen1 = id => Number.isInteger(id) && id >= 1 && id <= 151;
@@ -181,12 +181,22 @@ export default class PokedexCollection extends View {
     });
   }
 
-  typePill(typeName, small = false) {
+  typePill(typeName, small = false, clickable = false) {
     const st = TYPE_STYLE[typeName] ?? TYPE_STYLE.NORMAL;
     return div().flex_none().px(small ? 5 : 8).py(small ? 1 : 2).rounded(4)
       .bg(st.bg).border_1().border_color(st.border + "bb")
       .font_family(PIXEL).text_size(small ? 9.5 : 11).line_height(small ? "10px" : "11px")
-      .text_color(st.text).child(typeName);
+      .text_color(st.text)
+      .when(clickable, el => el.cursor_pointer().tooltip(`Filter catalog by ${typeName} type`)
+        .hover(s => s.border_color(C.cyan))
+        .on_click((_e, cx) => {
+          this.query = typeName.toLowerCase();
+          this.input.set_value(this.query);
+          this.error = "";
+          this.syncPick();
+          cx.notify();
+        }))
+      .child(typeName);
   }
 
   segment(id, label, active, onClick) {
@@ -354,12 +364,15 @@ export default class PokedexCollection extends View {
             .when(!isCaught, el => el.child(div().font_family(PIXEL).text_size(10).text_color(C.dim).child("UNSEEN")))))
         // Center Pokemon stage with watermark & ground pad
         .child(div().relative().flex_1().w_full().flex().items_center().justify_center().overflow_hidden()
+          .child(image(`${ART}/specimen-reticle.svg`).absolute().w(268).h(136).opacity(isCaught ? 0.65 : 0.35))
           .child(image(`${ART}/${isCaught ? "pokeball-watermark" : "pokeball-watermark-light"}.svg`).absolute().size(104).opacity(isCaught ? 0.85 : 0.7))
           .child(div().absolute().bottom(18).w(134).h(16).rounded(8)
             .bg(isCaught ? C.lcdShade : C.panel).border_1().border_color(isCaught ? C.ink + "2a" : C.line))
           .child(image(`mods/pokedex-agents/pokemon/${(shared("pokedex.game")?.shiny ?? []).includes(id) ? "shiny/" : ""}${id}.png`).size(112).mb(14)
             .when(!isCaught, el => el.opacity(0.32))
             .when(isCaught, el => el.loop("top", { from: 0, to: -4, period: 1050 }))))
+        // Primary elemental type hairline
+        .child(div().h(2).w_full().flex_none().bg(primaryTypeStyle(id).bar).opacity(isCaught ? 0.9 : 0.45))
         // Bottom classification strip
         .child(h_flex().h(22).px(8).items_center().justify_center()
           .bg(isCaught ? C.ink : C.surface)
@@ -376,7 +389,7 @@ export default class PokedexCollection extends View {
               .bg(inParty === 0 ? C.gold : C.panel).border_1().border_color(inParty === 0 ? C.gold : C.line)
               .font_family(PIXEL).text_size(10).text_color(inParty === 0 ? C.ink : C.lcd)
               .child(inParty === 0 ? "LEAD" : "PARTY"))))
-          .child(h_flex().gap(5).items_center().children(types.map(t => this.typePill(t)))))
+          .child(h_flex().gap(5).items_center().children(types.map(t => this.typePill(t, false, true)))))
         // Evolution lineage
         .child(v_flex().flex_none().gap(4)
           .child(h_flex().gap(5).items_center()
@@ -432,8 +445,8 @@ export default class PokedexCollection extends View {
     const borderCol = inspected ? C.cyan : gold ? C.gold : mascot ? C.crimsonHi : isCaught ? C.line : C.lineSoft;
 
     return v_flex().id(`pokemon-${p.id}`).relative().flex_1().min_w(0).h(CELL_H).overflow_hidden().rounded(6)
-      .bg(isCaught ? (inspected || tag ? C.raised : C.panel) : (inspected ? "#172a22" : C.screen))
-      .border_1().border_color(borderCol)
+      .bg(isCaught ? (inspected || tag ? C.raised : "#1a3329") : (inspected ? "#172a22" : C.screen))
+      .border(inspected ? 1.5 : 1).border_color(borderCol)
       .cursor_pointer()
       .hover(s => s.bg(isCaught ? C.raised : "#1a2f25").border_color(gold ? C.gold : C.cyan))
       .on_click((_e, cx) => {
@@ -448,10 +461,10 @@ export default class PokedexCollection extends View {
           .child(div().font_family(PIXEL).text_size(10).text_color(isCaught ? C.lcd : C.dim).child(`#${String(p.id).padStart(3, "0")}`))
           .when(Boolean(tag), el => el.child(div().px(3).rounded(2).bg(C.screenDeep).text_size(8.5).font_bold().text_color(mascot ? C.crimsonHi : C.gold).child(tag)))
           .when(!tag && gold, el => el.child(div().text_size(10).text_color(C.gold).child("\u2726")))
-          .when(!tag && !gold && isCaught, el => el.child(image(`${ART}/pokeball.svg`).size(10).flex_none())))
-        .child(div().relative().size(48).flex().items_center().justify_center()
-          .when(isCaught, el => el.child(image(`${ART}/pokeball-watermark-light.svg`).absolute().size(40).opacity(0.9)))
-          .child(image(`mods/pokedex-agents/pokemon/${gold ? "shiny/" : ""}${p.id}.png`).size(46).flex_none().when(!isCaught, el => el.opacity(0.30))))
+          .when(!tag && !gold && isCaught, el => el.child(image(`${ART}/pokeball.svg`).size(10.5).flex_none())))
+        .child(div().relative().size(52).flex().items_center().justify_center()
+          .when(isCaught, el => el.child(image(`${ART}/pokeball-watermark-light.svg`).absolute().size(42).opacity(0.92)))
+          .child(image(`mods/pokedex-agents/pokemon/${gold ? "shiny/" : ""}${p.id}.png`).size(50).flex_none().when(!isCaught, el => el.opacity(0.30))))
         .child(div().max_w_full().truncate().text_size(11).text_color(isCaught ? C.cream : C.dim)
           .when(isCaught, el => el.font_semibold()).child(p.name)));
   }
@@ -562,7 +575,19 @@ export default class PokedexCollection extends View {
                 }
               })
               .child(svg("mods/workspace-chrome/search.svg").size(14).flex_none().text_color(C.cyan))
-              .child(Input.new(this.input).flex_1().min_w(0).h_full().text_size(12.5).text_color(C.cream)))
+              .child(Input.new(this.input).flex_1().min_w(0).h_full().text_size(12.5).text_color(C.cream))
+              .when(Boolean(this.query), el => el.child(div().id("collection-clear-search").size(20).flex_none()
+                .flex().items_center().justify_center().rounded(4).bg(C.panel).border_1().border_color(C.line)
+                .cursor_pointer().tooltip("Clear search").text_color(C.muted)
+                .hover(s => s.bg(C.raised).border_color(C.cyan).text_color(C.cream))
+                .on_click((_e, cx) => {
+                  this.query = "";
+                  this.input.set_value("");
+                  this.error = "";
+                  this.syncPick();
+                  cx.notify();
+                })
+                .child(svg("mods/pane/close.svg").size(10)))))
             .when(!this.picking, el => el.child(h_flex().h_full().flex_none().p(3).gap(3).rounded(6)
               .bg(C.screen).border_1().border_color(C.line)
               .child(this.segment("collection-all", "All 151", this.filterMode === "all", (_e, cx) => { this.filterMode = "all"; this.error = ""; this.syncPick(); cx.notify(); }))
@@ -577,8 +602,8 @@ export default class PokedexCollection extends View {
             .child(div().truncate().child(statusHint))
             .child(div().flex_none().font_semibold().text_color(C.lcd).child(`${matches.length} shown`))))
           // 151 Specimen Grid
-          .child(v_flex().id("collection-grid").flex_1().min_h(0).gap(6).pr(4)
-            .overflow_y_scrollbar().mode("always")
+          .child(v_flex().id("collection-grid").flex_1().min_h(0).gap(6).pr(2)
+            .overflow_y_scrollbar()
             .children(rows)
             .when(matches.length === 0, el => el.child(v_flex().flex_1().items_center()
               .justify_center().gap(8).py(30)
