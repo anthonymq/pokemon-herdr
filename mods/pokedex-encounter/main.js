@@ -1,7 +1,7 @@
 import { View, div, image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { shared, props, closeOverlay, settings, run } from "herdr";
-import { game, throwRate, nameOf, partyOf, projectLabel, CAUGHT, ITEMS, BALLS, ENCOUNTER_MS, WILD_MAX } from "./game.js";
+import { game, throwRate, nameOf, partyOf, projectLabel, progress, CAUGHT, ITEMS, BALLS, ENCOUNTER_MS, WILD_MAX } from "./game.js";
 import { call } from "./server.js";
 
 // Silph OS + Gen 1 Handheld Battle Arena palette
@@ -39,6 +39,65 @@ const C = {
 };
 const PIXEL = "PxPlus IBM VGA 8x16";
 const ART = "mods/pokedex-console/art";
+
+// Gen 1 elemental types and species categories (local to pokedex-encounter)
+const TYPE_STYLE = {
+  GRASS:    { bg: "#1c4028", border: "#4ce68a", text: "#7ff2ab" },
+  POISON:   { bg: "#311c42", border: "#b975f0", text: "#d7adff" },
+  FIRE:     { bg: "#421d18", border: "#ff6b4a", text: "#ff9e85" },
+  FLYING:   { bg: "#212e47", border: "#7cb4ff", text: "#b0d4ff" },
+  WATER:    { bg: "#133145", border: "#2cc8ff", text: "#85e0ff" },
+  BUG:      { bg: "#2d3b17", border: "#a3d944", text: "#c9f07a" },
+  NORMAL:   { bg: "#2e322e", border: "#b8bfae", text: "#dde3d5" },
+  ELECTRIC: { bg: "#3d3312", border: "#ffc845", text: "#ffe082" },
+  GROUND:   { bg: "#3b2c1a", border: "#d9a55b", text: "#f0c98d" },
+  FIGHTING: { bg: "#421c1f", border: "#e05a5a", text: "#ff9999" },
+  PSYCHIC:  { bg: "#421831", border: "#ff66aa", text: "#ffa3cc" },
+  ROCK:     { bg: "#332c20", border: "#bda873", text: "#dfd0a6" },
+  ICE:      { bg: "#143840", border: "#6be8f2", text: "#b3f7fc" },
+  GHOST:    { bg: "#271c3d", border: "#9a7af0", text: "#c5b0ff" },
+  DRAGON:   { bg: "#1f244d", border: "#7885ff", text: "#b3bcff" },
+};
+const RAW_TYPES = [
+  "",
+  "GRASS/POISON","GRASS/POISON","GRASS/POISON","FIRE","FIRE","FIRE/FLYING","WATER","WATER","WATER",
+  "BUG","BUG","BUG/FLYING","BUG/POISON","BUG/POISON","BUG/POISON","NORMAL/FLYING","NORMAL/FLYING","NORMAL/FLYING","NORMAL",
+  "NORMAL","NORMAL/FLYING","NORMAL/FLYING","POISON","POISON","ELECTRIC","ELECTRIC","GROUND","GROUND","POISON",
+  "POISON","POISON/GROUND","POISON","POISON","POISON/GROUND","NORMAL","NORMAL","FIRE","FIRE","NORMAL",
+  "NORMAL","POISON/FLYING","POISON/FLYING","GRASS/POISON","GRASS/POISON","GRASS/POISON","BUG/GRASS","BUG/GRASS","BUG/POISON","BUG/POISON",
+  "GROUND","GROUND","NORMAL","NORMAL","WATER","WATER","FIGHTING","FIGHTING","FIRE","FIRE",
+  "WATER","WATER","WATER/FIGHTING","PSYCHIC","PSYCHIC","PSYCHIC","FIGHTING","FIGHTING","FIGHTING","GRASS/POISON",
+  "GRASS/POISON","GRASS/POISON","WATER/POISON","WATER/POISON","ROCK/GROUND","ROCK/GROUND","ROCK/GROUND","FIRE","FIRE","WATER/PSYCHIC",
+  "WATER/PSYCHIC","ELECTRIC","ELECTRIC","NORMAL/FLYING","NORMAL/FLYING","NORMAL/FLYING","WATER","WATER/ICE","POISON","POISON",
+  "WATER","WATER/ICE","GHOST/POISON","GHOST/POISON","GHOST/POISON","ROCK/GROUND","PSYCHIC","PSYCHIC","WATER","WATER",
+  "ELECTRIC","ELECTRIC","GRASS/PSYCHIC","GRASS/PSYCHIC","GROUND","GROUND","FIGHTING","FIGHTING","NORMAL","POISON",
+  "POISON","GROUND/ROCK","GROUND/ROCK","NORMAL","GRASS","NORMAL","WATER","WATER","WATER","WATER",
+  "WATER","WATER/PSYCHIC","PSYCHIC","BUG/FLYING","ICE/PSYCHIC","ELECTRIC","FIRE","BUG","NORMAL","WATER",
+  "WATER/FLYING","WATER/ICE","NORMAL","NORMAL","WATER","ELECTRIC","FIRE","NORMAL","ROCK/WATER","ROCK/WATER",
+  "ROCK/WATER","ROCK/WATER","ROCK/FLYING","NORMAL","ICE/FLYING","ELECTRIC/FLYING","FIRE/FLYING","DRAGON","DRAGON","DRAGON/FLYING",
+  "PSYCHIC","PSYCHIC",
+];
+const RAW_CAT = [
+  "",
+  "Seed","Seed","Seed","Lizard","Flame","Flame","Tiny Turtle","Turtle","Shellfish",
+  "Worm","Cocoon","Butterfly","Hairy Bug","Cocoon","Poison Bee","Tiny Bird","Bird","Bird","Rat",
+  "Rat","Tiny Bird","Beak","Snake","Cobra","Mouse","Mouse","Mouse","Mouse","Poison Pin",
+  "Poison Pin","Drill","Poison Pin","Poison Pin","Drill","Fairy","Fairy","Fox","Fox","Balloon",
+  "Balloon","Bat","Bat","Weed","Weed","Flower","Mushroom","Mushroom","Insect","Poison Moth",
+  "Mole","Mole","Scratch Cat","Classy Cat","Duck","Duck","Pig Monkey","Pig Monkey","Puppy","Legendary",
+  "Tadpole","Tadpole","Tadpole","Psi","Psi","Psi","Superpower","Superpower","Superpower","Flower",
+  "Flycatcher","Flycatcher","Jellyfish","Jellyfish","Rock","Rock","Megaton","Fire Horse","Fire Horse","Dopey",
+  "Hermit Crab","Magnet","Magnet","Wild Duck","Twin Bird","Triple Bird","Sea Lion","Sea Lion","Sludge","Sludge",
+  "Bivalve","Bivalve","Gas","Gas","Shadow","Rock Snake","Hypnosis","Hypnosis","River Crab","Pincer",
+  "Ball","Ball","Egg","Coconut","Lonely","Bone Keeper","Kicking","Punching","Licking","Poison Gas",
+  "Poison Gas","Spikes","Drill","Egg","Vine","Parent","Dragon","Dragon","Goldfish","Goldfish",
+  "Star Shape","Mysterious","Barrier","Mantis","Human Shape","Electric","Spitfire","Stag Beetle","Wild Bull","Fish",
+  "Atrocious","Transport","Transform","Evolution","Bubble Jet","Lightning","Flame","Virtual","Spiral","Spiral",
+  "Shellfish","Shellfish","Fossil","Sleeping","Freeze","Electric","Flame","Dragon","Dragon","Dragon",
+  "Genetic","New Species",
+];
+const typesOf = (id) => (RAW_TYPES[id] ? RAW_TYPES[id].split("/") : ["NORMAL"]);
+const categoryOf = (id) => (RAW_CAT[id] ? `${RAW_CAT[id].toUpperCase()} POKEMON` : "KANTO SPECIMEN");
 
 const SAY = {
   caught: (n) => `Gotcha! ${n} was caught! Added to your Kanto Pokedex.`,
@@ -105,17 +164,20 @@ export default class PokedexEncounter extends View {
       .children([0, 1, 2, 3, 4].map((i) => {
         const w = list[i];
         if (!w) {
-          return div().id(`wild-empty-${i}`).flex_1().h(54).rounded(6)
+          return v_flex().id(`wild-empty-${i}`).flex_1().h(58).rounded(6).gap(3)
             .bg(C.screen).border_1().border_color(C.lineSoft)
-            .flex().items_center().justify_center()
-            .child(div().size(5).rounded(3).bg(C.lineSoft));
+            .items_center().justify_center()
+            .child(div().size(5).rounded(3).bg(C.lineSoft))
+            .child(h_flex().gap(2).items_center()
+              .child(div().w(4).h(2).rounded(1).bg(C.lineSoft))
+              .child(div().w(4).h(2).rounded(1).bg(C.lineSoft)));
         }
         const active = !ended && same(w, e);
-        return div().id(`wild-${i}`).relative().flex_1().h(54).rounded(6)
+        return v_flex().id(`wild-${i}`).relative().flex_1().h(58).py(3).rounded(6)
           .bg(active ? C.raised : C.panel)
           .border(active ? 1.5 : 1).border_color(active ? C.cyan : C.line)
-          .when(!active, el => el.opacity(0.75))
-          .flex().items_center().justify_center().cursor_pointer()
+          .when(!active, el => el.opacity(0.78))
+          .items_center().justify_between().cursor_pointer()
           .hover(el => el.bg(C.raised).border_color(C.cyan).opacity(1))
           .tooltip(`${nameOf(w.id)}${w.weak ? ` \u00b7 weakened \u00d7${w.weak}` : ""}`)
           .on_click((_ev, cx) => {
@@ -124,7 +186,10 @@ export default class PokedexEncounter extends View {
             this.error = null;
             cx.notify();
           })
-          .child(image(`mods/pokedex-agents/pokemon/${w.id}.png`).size(42))
+          .when(active, el => el.child(div().absolute().top(3).left(3).size(5).rounded(3).bg(C.cyan)))
+          .child(image(`mods/pokedex-agents/pokemon/${w.id}.png`).size(38))
+          .child(div().font_family(PIXEL).text_size(8.5).line_height("9px").text_color(active ? C.lcd : C.muted)
+            .child(`#${String(w.id).padStart(3, "0")}`))
           .when(Boolean(w.weak), el => el.child(div().absolute().top(3).right(3).size(6).rounded(3).bg(C.gold)));
       }));
   }
@@ -133,53 +198,58 @@ export default class PokedexEncounter extends View {
     const meta = BALL[ballKey];
     const pct = Math.max(0, Math.min(100, Math.round(rateFrac * 100)));
     if (disabled) {
-      return v_flex().id(id).w_full().p(9).gap(6).rounded(7)
+      return h_flex().id(id).w_full().overflow_hidden().rounded(7)
         .bg(C.screen).border_1().border_color(C.lineSoft).opacity(0.45)
-        .child(h_flex().gap(9).items_center()
-          .child(div().size(34).flex_none().rounded(6).bg(C.surface).border_1().border_color(C.lineSoft)
-            .flex().items_center().justify_center()
-            .child(image(meta.icon).size(20).flex_none()))
-          .child(v_flex().flex_1().min_w(0).gap(2)
-            .child(h_flex().gap(5).items_center()
-              .child(div().font_family(PIXEL).text_size(13).text_color(C.muted).child(meta.name.toUpperCase()))
-              .child(div().px(4).py(0.5).rounded(3).bg(C.surface).font_family(PIXEL).text_size(9.5).text_color(C.dim).child(`[${meta.key}]`)))
-            .child(div().text_size(10.5).text_color(C.dim).child("Out of stock (\u00d70)")))
-          .child(div().font_family(PIXEL).text_size(14).text_color(C.dim).child(`${pct}%`)))
-        .child(div().h(4).w_full().rounded(2).bg(C.surface));
+        .child(div().w(3).h_full().bg(C.lineSoft).flex_none())
+        .child(v_flex().flex_1().p(9).gap(6)
+          .child(h_flex().gap(9).items_center()
+            .child(div().size(34).flex_none().rounded(6).bg(C.surface).border_1().border_color(C.lineSoft)
+              .flex().items_center().justify_center()
+              .child(image(meta.icon).size(20).flex_none()))
+            .child(v_flex().flex_1().min_w(0).gap(2)
+              .child(h_flex().gap(5).items_center()
+                .child(div().font_family(PIXEL).text_size(13).text_color(C.muted).child(meta.name.toUpperCase()))
+                .child(div().px(4).py(0.5).rounded(3).bg(C.surface).font_family(PIXEL).text_size(9.5).text_color(C.dim).child(`[${meta.key}]`)))
+              .child(div().text_size(10.5).text_color(C.dim).child("Out of stock (\u00d70)")))
+            .child(div().font_family(PIXEL).text_size(14).text_color(C.dim).child(`${pct}%`)))
+          .child(div().h(4).w_full().rounded(2).bg(C.surface)));
     }
 
-    return v_flex().id(id).w_full().p(9).gap(6).rounded(7)
+    return h_flex().id(id).w_full().overflow_hidden().rounded(7)
       .bg(primary ? C.lcd : C.panel)
       .border_1().border_color(primary ? C.lcd : meta.accent + "77").border_b(2)
       .cursor_pointer()
       .hover(el => el.bg(primary ? C.lcdHi : C.raised).border_color(C.cyan))
       .on_click(onClick)
-      .child(h_flex().gap(9).items_center()
-        .child(div().size(34).flex_none().rounded(6)
-          .bg(primary ? C.ink + "16" : C.screenDeep)
-          .border_1().border_color(primary ? C.ink + "2a" : C.line)
-          .flex().items_center().justify_center()
-          .child(image(meta.icon).size(22).flex_none()))
-        .child(v_flex().flex_1().min_w(0).gap(2)
-          .child(h_flex().gap(5).items_center()
-            .child(div().font_family(PIXEL).text_size(13.5).line_height("14px")
-              .text_color(primary ? C.ink : C.cream).child(meta.name.toUpperCase()))
-            .child(div().px(4).py(0.5).rounded(3)
-              .bg(primary ? C.ink + "1f" : C.screenDeep)
-              .font_family(PIXEL).text_size(9.5)
-              .text_color(primary ? C.ink : C.muted).child(`[${meta.key}]`)))
-          .child(h_flex().gap(6).items_center()
-            .child(div().text_size(10.5).font_semibold().text_color(primary ? C.inkSoft : C.muted)
-              .child(ballKey === "poke" ? "Encounter stock" : "From item bag"))
-            .child(div().px(4).py(0.5).rounded(3).bg(primary ? C.ink + "18" : C.screenDeep)
-              .font_family(PIXEL).text_size(10).text_color(primary ? C.ink : C.cream).child(`\u00d7${count}`))))
-        .child(div().px(7).py(3).rounded(4).bg(primary ? C.ink : C.screenDeep)
-          .border_1().border_color(primary ? C.ink : meta.accent + "66")
-          .font_family(PIXEL).text_size(13.5).line_height("14px")
-          .text_color(primary ? C.lcd : meta.accent).child(`${pct}%`)))
-      .child(div().h(4).w_full().flex().items_center().rounded(2)
-        .bg(primary ? C.ink + "24" : C.screenDeep).overflow_hidden()
-        .child(div().h(4).rounded(2).bg(primary ? C.ink : meta.accent).w(`${Math.max(4, pct)}%`)));
+      .child(div().w(3.5).h_full().bg(meta.accent).flex_none())
+      .child(v_flex().flex_1().p(9).gap(6)
+        .child(h_flex().gap(9).items_center()
+          .child(div().size(34).flex_none().rounded(6)
+            .bg(primary ? C.ink + "16" : C.screenDeep)
+            .border_1().border_color(primary ? C.ink + "2a" : C.line)
+            .flex().items_center().justify_center()
+            .child(image(meta.icon).size(22).flex_none()))
+          .child(v_flex().flex_1().min_w(0).gap(2)
+            .child(h_flex().gap(5).items_center()
+              .child(div().font_family(PIXEL).text_size(13.5).line_height("14px")
+                .text_color(primary ? C.ink : C.cream).child(meta.name.toUpperCase()))
+              .child(div().px(4).py(0.5).rounded(3)
+                .bg(primary ? C.ink : C.screenDeep)
+                .border_1().border_color(primary ? C.ink : C.line)
+                .font_family(PIXEL).text_size(9.5)
+                .text_color(primary ? C.lcd : C.muted).child(`[${meta.key}]`)))
+            .child(h_flex().gap(6).items_center()
+              .child(div().text_size(10.5).font_semibold().text_color(primary ? C.inkSoft : C.muted)
+                .child(ballKey === "poke" ? "Encounter stock" : "From item bag"))
+              .child(div().px(4).py(0.5).rounded(3).bg(primary ? C.ink + "18" : C.screenDeep)
+                .font_family(PIXEL).text_size(10).text_color(primary ? C.ink : C.cream).child(`\u00d7${count}`))))
+          .child(div().px(7).py(3).rounded(4).bg(primary ? C.ink : C.screenDeep)
+            .border_1().border_color(primary ? C.ink : meta.accent + "66")
+            .font_family(PIXEL).text_size(13.5).line_height("14px")
+            .text_color(primary ? C.lcd : meta.accent).child(`${pct}%`)))
+        .child(div().h(4).w_full().flex().items_center().rounded(2)
+          .bg(primary ? C.ink + "24" : C.screenDeep).overflow_hidden()
+          .child(div().h(4).rounded(2).bg(primary ? C.ink : meta.accent).w(`${Math.max(4, pct)}%`))));
   }
 
   actionButton(id, label, onClick, primary = true) {
@@ -215,22 +285,35 @@ export default class PokedexEncounter extends View {
     const isLegendary = Boolean(shown.staying);
     const lead = party[0] ?? null;
     const leadShiny = lead ? shiny.includes(lead.id) : false;
+    const leadProg = lead ? progress(lead.xp).into : 0;
     const weakCount = e?.weak ?? 0;
     const ballsLeft = e?.balls ?? 0;
     const baseOdds = e ? Math.round(throwRate(e, "poke") * 100) : 0;
-    const spriteSize = wide ? 168 : 96;
+    const oddsColor = baseOdds >= 75 ? "#1d8f4e" : baseOdds >= 45 ? "#c97b14" : "#c41e3a";
+    const spriteSize = wide ? 188 : 108;
+    const types = typesOf(shown.id);
+
+    const typePill = (typeName) => {
+      const st = TYPE_STYLE[typeName] ?? TYPE_STYLE.NORMAL;
+      return div().flex_none().px(6).py(1).rounded(3)
+        .bg(st.bg).border_1().border_color(st.border + "cc")
+        .font_family(PIXEL).text_size(9.5).line_height("10px")
+        .text_color(st.text).child(typeName);
+    };
 
     return v_flex().flex_1().h_full().min_w(0).min_h(0).p(wide ? 14 : 10)
       .bg(C.screenDeep).when(wide, el => el.border_r(1).border_color(C.lineSoft))
-      .child(v_flex().flex_1().w_full().min_h(0).rounded(8).overflow_hidden()
+      .child(v_flex().relative().flex_1().w_full().min_h(0).rounded(8).overflow_hidden()
         .bg(C.lcd).border(2).border_color(C.line).shadow_sm()
+        // Gen 1 x Silph OS dot-matrix horizon & tactical sightline backdrop
+        .child(image(`${ART}/battle-backdrop.svg`).absolute().inset_0().size_full())
         // Upper Battle Field (Gen 1 Opposing Diagonal)
-        .child(v_flex().flex_1().min_h(0).p(wide ? 16 : 10).justify_between()
+        .child(v_flex().relative().flex_1().min_h(0).p(wide ? 16 : 10).justify_between()
           // Row 1: Top-Left Enemy Status Bracket + Top-Right Wild Pokemon Stage
           .child(h_flex().w_full().items_start().justify_between().gap(12)
             // Gen 1 Enemy Status Bracket
-            .child(v_flex().min_w(wide ? 260 : 180).max_w(340).px(10).py(8).gap(5)
-              .bg(C.lcdMid).border_l(3).border_b(3).border_color(C.ink).rounded_bl(4)
+            .child(v_flex().min_w(wide ? 280 : 185).max_w(360).px(11).py(8).gap(5)
+              .bg(C.lcdMid).border_l(3.5).border_b(3.5).border_color(C.ink).rounded_bl(4)
               .child(h_flex().gap(6).items_center().justify_between()
                 .child(h_flex().gap(6).items_center().min_w(0)
                   .child(div().truncate().font_family(PIXEL).text_size(wide ? 20 : 16).line_height("20px")
@@ -243,59 +326,73 @@ export default class PokedexEncounter extends View {
                     .font_family(PIXEL).text_size(9.5).text_color(C.gold).child("LEGENDARY")))
                   .child(div().px(5).py(1).rounded(3).bg(C.ink)
                     .font_family(PIXEL).text_size(11).text_color(C.lcd).child(`#${String(shown.id).padStart(3, "0")}`))))
+              // Authentic Gen 1 elemental type pills & species category
+              .child(h_flex().gap(5).items_center().flex_wrap()
+                .children(types.map(typePill))
+                .child(div().truncate().font_family(PIXEL).text_size(9.5).text_color(C.inkSoft)
+                  .child(categoryOf(shown.id))))
               // HP-style Catch Readiness / Weakening Bar
               .child(h_flex().gap(7).items_center()
                 .child(div().font_family(PIXEL).text_size(10.5).text_color(C.ink).child("CATCH"))
-                .child(h_flex().flex_1().h(10).p(1.5).gap(2).items_center().rounded(3)
+                .child(h_flex().flex_1().h(11).p(1.5).gap(2).items_center().rounded(3)
                   .bg(C.ink)
                   .children([1, 2, 3].map(n => div().flex_1().h_full().rounded(1.5)
-                    .bg(weakCount >= n ? C.crimsonHi : C.inkSoft))))
-                .child(div().flex_none().font_family(PIXEL).text_size(11).text_color(C.ink)
+                    .bg(weakCount >= n ? oddsColor : C.inkSoft))))
+                .child(div().flex_none().font_family(PIXEL).text_size(11.5).text_color(C.ink)
                   .child(e ? `${baseOdds}%` : "---")))
               .child(h_flex().items_center().justify_between().text_size(10).font_semibold().text_color(C.inkSoft)
                 .child(div().child(weakCount > 0 ? `WEAKENED \u00d7${weakCount} (+${weakCount * 25}% ODDS)` : "FINISH AGENT TASKS TO WEAKEN"))
                 .when(isCaught, el => el.child(div().child("REGISTERED")))))
-            // Upper-Right Wild Pokemon Turf Stage
-            .child(div().relative().w(wide ? 260 : 130).h(wide ? 190 : 106).flex_none()
+            // Upper-Right Wild Pokemon Turf Stage with optical lock-on reticle
+            .child(div().relative().w(wide ? 310 : 150).h(wide ? 230 : 124).flex_none()
               .flex().items_center().justify_center().overflow_hidden()
-              .child(image(`${ART}/pokeball-watermark.svg`).absolute().size(wide ? 156 : 86).opacity(0.9))
-              .child(div().absolute().bottom(wide ? 12 : 6).w(wide ? 206 : 112).h(wide ? 32 : 18)
-                .rounded(16).bg(C.lcdShade).border_1().border_color(C.ink + "33"))
-              .child(image(`mods/pokedex-agents/pokemon/${shown.id}.png`).size(spriteSize).mb(wide ? 14 : 6)
-                .when(this.result === "caught" && Boolean(ended), el => el.opacity(0.18))
+              .child(image(`${ART}/battle-reticle.svg`).absolute().size(wide ? 196 : 108))
+              .child(image(`${ART}/pokeball-watermark.svg`).absolute().size(wide ? 168 : 92).opacity(0.85))
+              // 2-tier elliptical turf shadow pad
+              .child(div().absolute().bottom(wide ? 14 : 6).w(wide ? 218 : 114).h(wide ? 36 : 20)
+                .rounded(18).bg(C.lcdShade).border_1().border_color(C.ink + "38")
+                .flex().items_center().justify_center()
+                .child(div().w(wide ? 152 : 80).h(wide ? 18 : 10).rounded(9).bg("#9ec077")))
+              .child(image(`mods/pokedex-agents/pokemon/${shown.id}.png`).size(spriteSize).mb(wide ? 18 : 8)
+                .when(this.result === "caught" && Boolean(ended), el => el.opacity(0.15))
                 .when(!ended, el => el.loop("top", { from: 0, to: -6, period: 900 })))
-              .when(this.result === "caught" && Boolean(ended), el => el.child(
-                image(`${ART}/pokeball.svg`).size(42).flex_none()))))
-          // Row 2: Bottom-Left Player Party Lead Facing Off + Throw Pips
-          .child(h_flex().w_full().items_end().justify_between().gap(10)
+              .when(this.result === "caught" && Boolean(ended), el => v_flex().items_center().gap(6)
+                .child(div().px(8).py(2).rounded(4).bg(C.ink).border_1().border_color(C.gold)
+                  .font_family(PIXEL).text_size(12).text_color(C.gold).child("GOTCHA!"))
+                .child(image(`${ART}/pokeball.svg`).size(52).flex_none()))))
+          // Row 2: Bottom-Left Player Party Lead Stage + Classic Right-Notched Player Status Plate
+          .child(h_flex().w_full().items_end().justify_between().gap(12)
             .child(h_flex().gap(10).items_end()
-              .when(Boolean(lead), el => el.child(div().relative().size(wide ? 68 : 44).flex_none()
-                .rounded(8).bg(C.lcdMid).border(1.5).border_color(C.ink + "66")
+              .when(Boolean(lead), el => el.child(div().relative().w(wide ? 148 : 80).h(wide ? 124 : 72).flex_none()
                 .overflow_hidden().flex().items_center().justify_center()
-                .child(image(`${ART}/pokeball-watermark.svg`).absolute().size(wide ? 52 : 44).opacity(0.7))
-                .child(image(`mods/pokedex-agents/pokemon/${leadShiny ? "shiny/" : ""}${lead.id}.png`).size(wide ? 62 : 40).flex_none())))
-              .child(v_flex().px(10).py(6).gap(3)
-                .bg(C.lcdMid).border_r(3).border_b(3).border_color(C.ink).rounded_br(4)
-                .child(h_flex().gap(6).items_center()
-                  .child(div().font_family(PIXEL).text_size(12).text_color(C.ink)
-                    .child(lead ? `LEAD \u00b7 ${nameOf(lead.id).toUpperCase()}` : "TRAINER READY"))
-                  .when(Boolean(lead), el => el.child(div().px(4).py(0.5).rounded(2).bg(C.ink)
-                    .font_family(PIXEL).text_size(10).text_color(C.lcd).child(`LV${lead.level}`))))
-                .child(h_flex().gap(6).items_center()
-                  .child(div().font_family(PIXEL).text_size(10).text_color(C.inkSoft).child("THROWS"))
-                  .child(h_flex().gap(4).items_center()
-                    .children(Array.from({ length: BALLS }, (_, n) => div().size(11).rounded(6)
-                      .bg(n < ballsLeft ? C.crimson : C.lcdShade)
-                      .border_1().border_color(C.ink + "66")))))))
-            .child(div().flex_1())))
+                .child(div().absolute().bottom(wide ? 6 : 3).w(wide ? 130 : 72).h(wide ? 22 : 12)
+                  .rounded(11).bg(C.lcdShade).border_1().border_color(C.ink + "33"))
+                .child(image(`mods/pokedex-agents/pokemon/${leadShiny ? "shiny/" : ""}${lead.id}.png`)
+                  .size(wide ? 116 : 64).mb(wide ? 6 : 3).flex_none()))))
+            .child(v_flex().min_w(wide ? 248 : 170).px(11).py(7).gap(4)
+              .bg(C.lcdMid).border_r(3.5).border_b(3.5).border_color(C.ink).rounded_br(4)
+              .child(h_flex().gap(8).items_center().justify_between()
+                .child(div().font_family(PIXEL).text_size(12.5).text_color(C.ink)
+                  .child(lead ? `LEAD \u00b7 ${nameOf(lead.id).toUpperCase()}` : "TRAINER READY"))
+                .when(Boolean(lead), el => el.child(div().px(5).py(0.5).rounded(2).bg(C.ink)
+                  .font_family(PIXEL).text_size(10).text_color(C.lcd).child(`LV${lead.level}`))))
+              .when(Boolean(lead), el => el.child(div().h(3.5).w_full().rounded(2).bg(C.ink + "24").overflow_hidden()
+                .child(div().h_full().rounded(2).bg(C.ink).w(`${Math.max(4, Math.round(leadProg * 100))}%`))))
+              .child(h_flex().gap(6).items_center().justify_between()
+                .child(div().font_family(PIXEL).text_size(10).text_color(C.inkSoft).child("THROWS LEFT"))
+                .child(h_flex().gap(4).items_center()
+                  .children(Array.from({ length: BALLS }, (_, n) => image(`${ART}/pokeball.svg`).size(13).flex_none()
+                    .when(n >= ballsLeft, el => el.opacity(0.22)))))))))
         // Classic Game Boy Double-Bordered Battle Dialogue Box
-        .child(div().flex_none().mx(10).mb(10).p(3).rounded(6).bg(C.ink)
+        .child(div().relative().flex_none().mx(10).mb(10).p(3).rounded(6).bg(C.ink)
           .child(h_flex().h(wide ? 56 : 48).px(14).gap(10).items_center().rounded(4)
             .bg(C.lcdHi).border_1().border_color(C.ink)
             .child(div().flex_1().min_w(0).font_family(PIXEL).text_size(wide ? 14.5 : 12.5).line_height("18px")
               .text_color(this.error || this.result === "fled" ? C.crimsonDark : C.ink)
               .child(statusText))
-            .when(this.busy, el => el.child(svg("mods/workspace-chrome/spinner.svg").size(16).flex_none().text_color(C.ink).spin(900))))));
+            .when(this.busy, el => el.child(svg("mods/workspace-chrome/spinner.svg").size(16).flex_none().text_color(C.ink).spin(900)))
+            .when(!this.busy, el => el.child(div().relative().font_family(PIXEL).text_size(13).text_color(C.crimson)
+              .loop("top", { from: 0, to: 3, period: 750 }).child("\u25bc"))))));
   }
 
   render(cx) {
