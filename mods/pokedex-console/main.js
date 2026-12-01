@@ -189,15 +189,15 @@ export default class PokedexConsole extends View {
       // Outer warm-ivory collar bezel
       .child(div().size_full().rounded(r - 2).bg(C.bezelHi).border_b(1.5).border_color(C.bezelShade).p(small ? 2.5 : 3.5)
         // Recessed deep sapphire lens housing
-        .child(div().size_full().rounded(r - 5).bg(C.lensRim).p(small ? 2 : 3)
+        .child(div().size_full().rounded(r - 5).bg(C.lensRim).border_1().border_color("#06456b").p(small ? 2 : 3)
           // Luminous cyan dome glass
-          .child(div().relative().size_full().rounded(r - 7).bg(C.lensCore).overflow_hidden()
+          .child(div().relative().size_full().rounded(r - 7).bg(C.lensCore).border_1().border_color("#5ad7ff").overflow_hidden()
             // Subtle inner lower bounce reflection
-            .child(div().absolute().bottom(1).right(2).size(small ? 8 : 12).rounded(8).bg("#8be7ff").opacity(0.45))
+            .child(div().absolute().bottom(1).right(2).size(small ? 8 : 13).rounded(8).bg("#8be7ff").opacity(0.48))
             // Primary upper-left crisp glass specular glint
-            .child(div().absolute().top(small ? 2.5 : 4).left(small ? 3.5 : 5).w(small ? 8 : 11).h(small ? 5 : 7).rounded(6).bg(C.lensGlint))
+            .child(div().absolute().top(small ? 2 : 3.5).left(small ? 3 : 4.5).w(small ? 8 : 12).h(small ? 4.5 : 6.5).rounded(6).bg(C.lensGlint))
             // Secondary pinpoint specular
-            .when(!small, el => el.child(div().absolute().top(12).left(4).size(3.5).rounded(2).bg("#ffffff").opacity(0.8)))
+            .when(!small, el => el.child(div().absolute().top(12).left(4).size(3.5).rounded(2).bg("#ffffff").opacity(0.85)))
             // Breathing scanner pulse while any agent is actively working
             .when(working, el => el.child(div().absolute().inset_0().rounded(r - 7).bg("#ffffff")
               .loop("opacity", { from: 0.02, to: 0.28, period: 1300 }))))));
@@ -221,6 +221,8 @@ export default class PokedexConsole extends View {
     const isSpine = tier === "spine";
     const isSlim = tier === "slim";
     const leftW = isSlim ? Math.max(34, Math.round(w * 0.34)) : Math.min(104, Math.round(w * 0.34));
+    const signalLabel = blocked ? "ALERT" : working ? "ACTIVE" : done ? "READY" : "STANDBY";
+    const signalColor = blocked ? C.ledAmber : working ? C.lensCore : done ? C.ledGreen : C.creamSoft;
 
     if (isSpine) {
       return v_flex().relative().size_full().bg(C.crimson).overflow_hidden()
@@ -247,48 +249,55 @@ export default class PokedexConsole extends View {
             .child(this.jewelLed(C.ledAmber, working, working ? "Agents actively working" : "No working agents", true, isSlim ? 9 : 11))
             .child(this.jewelLed(C.ledGreen, true, done ? "Tasks completed · Herdr online" : "Herdr field system online", false, isSlim ? 9 : 11))
             .child(div().flex_1())
-            .when(!isSlim || w >= 175, el => el.child(div().px(5).py(1).rounded(3).bg(C.crimsonDark).border_1().border_color(C.crimsonDeep)
+            .when(!isSlim || w >= 175, el => el.child(div().px(5).py(1.5).rounded(3).bg(C.crimsonDark).border_1().border_color(C.crimsonDeep)
               .font_family(PIXEL).text_size(isSlim ? 9 : 10).line_height("10px").text_color(C.creamSoft).child("MK-I"))))
           // Engraved POKEDEX wordmark & subtitle
-          .child(v_flex().min_w(0).gap(1)
+          .child(v_flex().min_w(0).gap(2)
             .child(div().truncate().font_family(PIXEL).text_size(isSlim ? 16 : (w >= 260 ? 24 : 19)).line_height(isSlim ? "16px" : "22px")
               .text_color(C.cream).child("POKEDEX"))
             .when(!isSlim, el => el.child(h_flex().min_w(0).gap(5).items_center()
               .child(div().size(4).flex_none().rounded(2).bg(C.lensCore))
-              .child(div().truncate().text_size(9.5).font_semibold().text_color(C.creamSoft).child("KANTO AGENT CONTROL"))))
+              .child(div().flex_1().min_w(0).truncate().text_size(9.5).font_semibold().text_color(C.creamSoft).child("KANTO AGENT CONTROL"))
+              .when(w >= 260, el2 => el2.child(div().flex_none().px(4).py(0.5).rounded(2.5).bg(C.crimsonDark)
+                .border_1().border_color(C.crimsonDeep)
+                .font_family(PIXEL).text_size(8.5).line_height("9px").text_color(signalColor).child(signalLabel)))))
             .when(isSlim, el => el.child(div().truncate().text_size(8.5).font_semibold().text_color(C.creamSoft)
               .child(w >= 175 ? "KANTO CONTROL" : "MK-I"))))))
-      // Iconic Gen 1 stepped diagonal top-lid contour seam (responsive across slim & full widths)
+      // Iconic Gen 1 stepped diagonal top-lid contour seam (exact integer px alignment across slim & full widths)
       .child(h_flex().h(18).w_full().flex_none().items_stretch().overflow_hidden()
         .child(v_flex().w(leftW).h(18).flex_none()
-          .child(div().h(13.5).w_full().bg(C.crimson))
+          .child(div().h(13).w_full().bg(C.crimson))
           .child(div().h(3).w_full().bg(C.crimsonDeep))
-          .child(div().h(1.5).w_full().bg(C.crimsonHi).opacity(0.75)))
+          .child(div().h(2).w_full().bg(C.crimsonHi).opacity(0.75)))
         .child(image(`${ART}/visor-step.svg`).w(28).h(18).flex_none())
         .child(v_flex().flex_1().h(18)
-          .child(div().h(1.5).w_full().bg(C.crimson))
+          .child(div().h(1).w_full().bg(C.crimson))
           .child(div().h(3).w_full().bg(C.crimsonDeep))
-          .child(div().h(1.5).w_full().bg(C.crimsonHi).opacity(0.75))
+          .child(div().h(2).w_full().bg(C.crimsonHi).opacity(0.75))
           .child(div().flex_1().w_full().bg("#9c142b"))));
   }
 
   // Cylindrical Gen 1 Pokedex hinge spine separating the left main chassis from the right screen flap
   hinge() {
-    const knuckle = (topOffset, isBottom = false) => div().absolute().left(0).right(0).h(12)
+    const knuckle = (topOffset, isBottom = false) => div().absolute().left(0).right(0).h(14)
       .when(!isBottom, el => el.top(topOffset))
       .when(isBottom, el => el.bottom(topOffset))
       .bg(C.crimsonDark).border_t(1.5).border_b(1.5).border_color(C.crimsonDeep)
-      .child(div().w(3).h_full().ml(2).bg(C.crimsonHi).opacity(0.45));
+      .child(div().w(2).h_full().ml(2).bg(C.crimsonHi).opacity(0.55))
+      .child(div().absolute().top(5).left(1).right(1).h(1).bg(C.crimsonDeep).opacity(0.65));
 
     return div().id("pokedex-hinge").relative().size_full().flex().flex_row().overflow_hidden()
       .bg(C.crimsonMid).border_l(1).border_r(1).border_color(C.crimsonDeep)
-      .child(div().w(2).h_full().bg(C.crimsonDark))
-      .child(div().w(2).h_full().bg(C.crimsonHi).opacity(0.65))
+      .child(div().w(2).h_full().bg(C.crimsonDeep).opacity(0.8))
+      .child(div().w(2).h_full().bg(C.crimsonHi).opacity(0.72))
+      .child(div().w(1.5).h_full().bg("#f2798b").opacity(0.45))
       .child(div().flex_1().h_full().bg(C.crimson))
-      .child(div().w(3).h_full().bg(C.crimsonDark))
-      .child(div().w(2).h_full().bg(C.crimsonDeep).opacity(0.7))
-      .child(knuckle(40, false))
-      .child(knuckle(40, true));
+      .child(div().w(2).h_full().bg(C.crimsonMid))
+      .child(div().w(2.5).h_full().bg(C.crimsonDark))
+      .child(div().w(2).h_full().bg(C.crimsonDeep).opacity(0.85))
+      .child(knuckle(38, false))
+      .child(div().absolute().top("50%").left(0).right(0).h(2).mt(-1).bg(C.crimsonDeep).opacity(0.5))
+      .child(knuckle(38, true));
   }
 
   // The trainer cartridge strip: level, streak and badge sockets; opens the trainer card inside the main screen.
@@ -332,15 +341,21 @@ export default class PokedexConsole extends View {
         .child(div().size(6).flex_none().rounded(3).bg(C.crimson).loop("opacity", { from: 0.35, to: 1, period: 800 }))
         .when(w >= 165, el2 => el2.child(div().flex_1().min_w(0).truncate().font_semibold().text_color(C.crimsonDark).child(news))))
       .when(!isSpine && !news, el => el
-        .child(div().flex_none().font_semibold().text_color(streak ? "#b83b24" : C.ink + "99")
-          .child(streak ? `\u2668${streak}` : `\u2668${weekNow(g)}/${STREAK_NEED}`))
+        .child(h_flex().flex_none().gap(3).items_center()
+          .child(svg(`${ART}/flame.svg`).size(11.5).flex_none().text_color(streak ? "#c43e25" : C.ink + "99"))
+          .child(div().font_family(PIXEL).text_size(11).line_height("12px").text_color(streak ? "#b83b24" : C.ink + "b3")
+            .child(streak ? `${streak}d` : `${weekNow(g)}/${STREAK_NEED}`)))
         .child(div().flex_1())
-        .when(tier === "full" && w >= 285, el2 => el2.child(h_flex().flex_none().gap(2).items_center()
-          .children(BADGES.filter(b => !b.rank).map(b =>
-            div().size(15).flex_none().rounded(3).bg(g.badges.includes(b.id) ? C.ink + "1f" : C.ink + "0d")
+        .when(tier === "full" && w >= 285, el2 => el2.child(h_flex().flex_none().gap(2.5).items_center()
+          .children(BADGES.filter(b => !b.rank).map(b => {
+            const has = g.badges.includes(b.id);
+            return div().size(14).flex_none().rounded(7)
+              .bg(has ? C.ink : C.ink + "14")
+              .border_1().border_color(has ? "#d9a83e" : C.ink + "2b")
               .flex().items_center().justify_center()
-              .child(image(`mods/pokedex-trainer/badges/${b.id}.png`).size(12).flex_none()
-                .when(!g.badges.includes(b.id), el3 => el3.opacity(0.22)))))))
+              .child(image(`mods/pokedex-trainer/badges/${b.id}.png`).size(10).flex_none()
+                .when(!has, el3 => el3.opacity(0.20)));
+          }))))
         .when(tier === "full" && w < 285, el2 => el2.child(div().flex_none().px(4).py(1).rounded(3).bg(C.ink + "18")
           .font_family(PIXEL).text_size(10).text_color(C.ink).child(`${earnedBadges}/8`))));
   }
@@ -398,7 +413,9 @@ export default class PokedexConsole extends View {
             .child(div().min_w(0).max_w(130).truncate().text_size(10.5).text_color(C.lensCore).child(`\u2387 ${branch}`))
             .when(Boolean(g?.ahead), el => el.child(div().flex_none().text_size(10.5).font_semibold().text_color(C.ledGreen).child(`\u2191${g.ahead}`)))
             .when(Boolean(g?.behind), el => el.child(div().flex_none().text_size(10.5).font_semibold().text_color(C.ledAmber).child(`\u2193${g.behind}`)))
-            .when(Boolean(g?.dirty), el => el.child(div().flex_none().text_size(10.5).font_semibold().text_color(C.cream).child(`\u25cf${g.dirty}`)))))
+            .when(Boolean(g?.dirty), el => el.child(h_flex().flex_none().gap(3).items_center()
+              .child(div().size(5).rounded(2.5).bg(C.ledAmber))
+              .child(div().font_family(PIXEL).text_size(10.5).line_height("11px").text_color(C.cream).child(String(g.dirty)))))))
         .child(div().flex_1().min_w(4))
         // Tactile Gen 1 hardware controls (Tall grass + recessed Alert/Hard switch bank)
         .child(this.grassAndOptions(t))
@@ -414,11 +431,11 @@ export default class PokedexConsole extends View {
                 .when(c.status === "blocked" || c.status === "working", el => el.loop("opacity", { from: 0.4, to: 1, period: 900 })))
               .child(div().font_family(PIXEL).text_size(11).line_height("11px").text_color(c.color).child(`${c.label} ${c.count}`))))))
         // Gen 1 right-flap amber jewel indicator LED
-        .child(div().size(9).flex_none().rounded(5).bg(C.crimsonDeep).p(1.5)
+        .child(div().size(11).flex_none().rounded(6).bg(C.crimsonDeep).p(1.5)
           .tooltip(blocked ? "Attention required" : "Pokedex right-flap display online")
-          .child(div().relative().size_full().rounded(4).bg(C.ledAmber)
+          .child(div().relative().size_full().rounded(4.5).bg(C.ledAmber)
             .when(blocked, el => el.loop("opacity", { from: 0.45, to: 1, period: 750 }))
-            .child(div().absolute().top(0.5).left(1).size(2).rounded(1).bg("#ffffff").opacity(0.9)))));
+            .child(div().absolute().top(1).left(1).size(2).rounded(1).bg("#ffffff").opacity(0.9)))));
   }
 
   render() {

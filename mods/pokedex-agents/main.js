@@ -111,7 +111,7 @@ const SECTION = { 4: "Needs you", 3: "Done", 2: "Working", 1: "Idle" };
 const SECTION_STATUS = { 4: "blocked", 3: "done", 2: "working" };
 const SECTION_DOT = { blocked: LED_RED, done: LED_GREEN, working: CYAN, idle: CREAM_SOFT };
 const IDLE = "sec-1";
-const IDLE_FEW = 6;
+const IDLE_FEW = 12;
 
 function duration(ms) {
   const m = Math.floor(ms / 60000);
@@ -489,7 +489,7 @@ export default class Agents extends View {
         .h(30).px(8).gap(6).items_center()
         .rounded(5).bg(active ? SCREEN_PANEL : SCREEN_DEEP).border_1().border_color(active ? CYAN : EDGE)
         .border_b(1.5).shadow_xs().cursor_pointer()
-        .tooltip(`Caught ${count} / 151 \u00b7 ${active ? "Return to terminals" : "Open Kanto Pokedex"}`)
+        .tooltip(`Caught ${count} / 151 (${Math.round((count / 151) * 100)}%) \u00b7 ${active ? "Return to terminals" : "Open Kanto Pokedex"}`)
         .hover(el => el.bg(SCREEN_PANEL).border_color(CYAN))
         .on_click(toggleCollection)
         .child(image(`${ART}/pokeball.svg`).size(15).flex_none())
@@ -497,26 +497,28 @@ export default class Agents extends View {
           .child(h_flex().items_center().justify_between().gap(4)
             .child(div().truncate().font_family(PX).text_size(12).line_height("12px").text_color(CREAM).child(w >= 165 ? "KANTO DEX" : "DEX"))
             .child(div().flex_none().font_family(PX).text_size(10.5).line_height("11px").text_color(LCD).child(`${count}/151`)))
-          .child(div().h(3).w_full().rounded(2).bg("#1e342a").overflow_hidden()
+          .child(div().h(3.5).w_full().rounded(2).bg("#1e342a").overflow_hidden()
             .child(div().h_full().rounded(2).bg(count === 151 ? GOLD : CYAN).w(`${pct}%`))));
     }
-    return h_flex().id("pokedex-collection-open").flex_none()
-      .h(34).px(10).gap(8).items_center()
+    return v_flex().id("pokedex-collection-open").flex_none()
+      .h(36).overflow_hidden()
       .rounded(6).bg(active ? SCREEN_PANEL : SCREEN_DEEP).border_1().border_color(active ? CYAN : EDGE)
       .border_b(2).shadow_sm().cursor_pointer()
-      .tooltip(`Caught ${count} / 151 \u00b7 ${active ? "Return to terminals" : "Open Kanto Pokedex"}`)
+      .tooltip(`Caught ${count} / 151 (${Math.round((count / 151) * 100)}%) \u00b7 ${active ? "Return to terminals" : "Open Kanto Pokedex"}`)
       .hover(el => el.bg(SCREEN_PANEL).border_color(CYAN))
       .on_click(toggleCollection)
-      .child(image(`${ART}/pokeball.svg`).size(18).flex_none())
-      .child(v_flex().flex_1().min_w(0).gap(2)
-        .child(h_flex().items_center().justify_between()
-          .child(h_flex().gap(5).items_center()
-            .when(active, el => el.child(div().size(5).rounded(3).bg(CYAN).flex_none()))
-            .child(div().font_family(PX).text_size(14).line_height("14px").text_color(CREAM).child("KANTO DEX")))
-          .child(div().font_family(PX).text_size(12).line_height("12px").text_color(LCD).child(`${count} / 151`)))
-        .child(div().h(3.5).w_full().rounded(2).bg("#1e342a").overflow_hidden()
-          .child(div().h_full().rounded(2).bg(count === 151 ? GOLD : CYAN).w(`${pct}%`))))
-      .child(svg("mods/workspace-chrome/chevron-right.svg").size(12).flex_none().text_color(CYAN));
+      .child(div().h(1.5).w_full().flex_none().bg(active ? CYAN : SCREEN_LINE).opacity(active ? 1 : 0.65))
+      .child(h_flex().flex_1().px(10).gap(8).items_center()
+        .child(image(`${ART}/pokeball.svg`).size(18).flex_none())
+        .child(v_flex().flex_1().min_w(0).gap(2.5)
+          .child(h_flex().items_center().justify_between()
+            .child(h_flex().gap(5).items_center()
+              .when(active, el => el.child(div().size(5).rounded(3).bg(CYAN).flex_none()))
+              .child(div().font_family(PX).text_size(14).line_height("14px").text_color(CREAM).child("KANTO DEX")))
+            .child(div().font_family(PX).text_size(12).line_height("12px").text_color(LCD).child(`${count} / 151`)))
+          .child(div().h(4).w_full().rounded(2).bg("#1e342a").overflow_hidden()
+            .child(div().h_full().rounded(2).bg(count === 151 ? GOLD : CYAN).w(`${pct}%`))))
+        .child(svg("mods/workspace-chrome/chevron-right.svg").size(12).flex_none().text_color(CYAN)));
   }
 
   tree(all, addr, lead = []) {
@@ -748,14 +750,11 @@ export default class Agents extends View {
         subs.length ? `${subs.length} sub-agent${subs.length > 1 ? "s" : ""}` : null].filter(Boolean).join(" \u00b7 ");
     };
 
-    const MINI = 38;
-    const mini = (a) => div()
+    const MINI = 44;
+    const mini = (a) => v_flex()
       .id(`ag-${a.address}`)
       .size(MINI)
       .flex_none()
-      .flex()
-      .items_center()
-      .justify_center()
       .overflow_hidden()
       .bg(LCD)
       .border(1.5)
@@ -765,13 +764,16 @@ export default class Agents extends View {
       .shadow_xs()
       .cursor_pointer()
       .tooltip(tipOf(a))
-      .hover((s) => s.bg(LCD_HI).border_color(a.focused ? CYAN : SCREEN))
+      .hover((s) => s.bg(LCD_HI).border_color(a.focused ? CYAN : CREAM))
       .on_click((_e, cx) => this.go(a, cx))
       .on_mouse_down("right", (_e, cx) => {
         cx.stop_propagation();
         openCollection({ mode: "mascot", project: projectKey(a.space_name), label: a.space_name, partner: POKEMON[projectPet(a.space_name)] });
       })
-      .child(projectIcon(a.space_name, 44));
+      .child(div().h(2).w_full().flex_none().bg(a.focused ? CYAN : LCD_HI))
+      .child(div().relative().flex_1().w_full().flex().items_center().justify_center().overflow_hidden()
+        .child(image(`${ART}/pokeball-watermark.svg`).absolute().size(32).opacity(0.8))
+        .child(projectIcon(a.space_name, 42)));
     const miniGrid = (members) => {
       const per = Math.max(1, Math.floor((inner + 6) / (MINI + 6)));
       const out = [];
@@ -972,15 +974,15 @@ export default class Agents extends View {
       .text_size(13)
       .child(
         h_flex()
-          .h(isSpine ? 28 : isSlim ? 30 : 32)
+          .h(isSpine ? 28 : isSlim ? 28 : 30)
           .pl(isSpine ? 6 : isSlim ? 8 : 12)
           .pr(isSpine ? 6 : isSlim ? 8 : 10)
           .flex_none()
           .items_center()
           .justify_between()
           .bg(HOUSING)
-          .border_b(1.5)
-          .border_color(EDGE)
+          .border_b(1)
+          .border_color(EDGE + "aa")
           .text_color(CREAM)
           .gap(isSpine ? 4 : 6)
           .when(!isSpine, (el) => el.child(h_flex().min_w(0).gap(6).items_center()
@@ -1013,7 +1015,7 @@ export default class Agents extends View {
           .child(div().font_family(PX).text_size(14).line_height("15px").text_color(SCREEN).child("NO SIGNAL"))
           .when(!isSlim, el2 => el2.child(div().text_size(11.5).text_color(INK.soft).child("Agents appear here when they report status. Older versions and agents inside tmux may not.")))),
       )
-      .child(v_flex().id("ag-list").flex_1().min_h(0).px(isSpine ? 4 : isSlim ? 8 : 10).pt(isSpine ? 6 : 2).pb(collapsed ? 6 : 12).gap(isSpine ? 5 : isSlim ? 5 : 6).overflow_y_scrollbar().mode("always").children(rows))
+      .child(v_flex().id("ag-list").flex_1().min_h(0).px(isSpine ? 4 : isSlim ? 8 : 10).pt(isSpine ? 6 : 2).pb(collapsed ? 6 : 12).gap(isSpine ? 5 : isSlim ? 5 : 6).overflow_y_scrollbar().children(rows))
       .when(collapsed, (el) =>
         el.child(
           h_flex()
