@@ -171,8 +171,8 @@
                                   "type": "stack",
                                   "active": "files",
                                   "children": [
-                                    { "id": "files", "type": "block", "content": { "mod": "files" } },
-                                    { "id": "changes", "type": "block", "content": { "mod": "changes" } }
+                                    { "id": "files", "type": "block", "content": { "mod": "pokedex-files" } },
+                                    { "id": "changes", "type": "block", "content": { "mod": "pokedex-changes" } }
                                   ]
                                 }
                               ]
