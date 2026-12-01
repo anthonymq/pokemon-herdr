@@ -18,6 +18,13 @@ function find(node, id) {
 // The sidebar's rail goes by its width, not a flag: dragging its edge narrows it too.
 const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
 
+function showWorkspaceScreen() {
+  const root = layout();
+  if (find(root?.root ?? root, "screen")?.active !== "work-body") {
+    run("layout.select", { stack: "screen", child: "work-body" });
+  }
+}
+
 // Where a space is now: its first terminal's live folder, else where it was made.
 function place(s, ps) {
   const tabs = new Set((s.tabs ?? []).map((c) => c.id));
@@ -465,7 +472,7 @@ export default class Spaces extends View {
         if (from !== null && over === w.id && from !== w.id) {
           const index = spaces().findIndex(s => s.id === w.id);
           if (index !== -1) run("space.move", { id: from, index: index + 1 });
-        } else if (from === w.id) run("space.select", { id: w.id });
+        } else if (from === w.id) { showWorkspaceScreen(); run("space.select", { id: w.id }); }
         cx.notify();
       })
       .on_mouse_down("right", () => this.menu(w))
@@ -510,7 +517,7 @@ export default class Spaces extends View {
       .cursor_pointer()
       .when(w.active, (el) => el.bg(LCD))
       .when(!w.active, (el) => el.bg(CHASSIS_DARK).hover((s) => s.bg(CHASSIS_DEEP)))
-      .on_click(() => run("space.select", { id: w.id }))
+      .on_click(() => { showWorkspaceScreen(); run("space.select", { id: w.id }); })
       .child(div().font_family(PX).text_size(15).text_color(w.active ? INK : CREAM).child(String(i + 1)))
       .child(div().absolute().right(4).text_color(w.active ? INK : (w.status === "blocked" ? LED_AMBER : LCD)).child(glyph(w.status))));
   }

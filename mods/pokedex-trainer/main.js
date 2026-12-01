@@ -1,6 +1,6 @@
 import { View, div, image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { shared, props, closeOverlay, openOverlay, settings } from "herdr";
+import { shared, setShared, props, closeOverlay, openOverlay, settings, run } from "herdr";
 import { call, shareOnX, questsNow, streakNow, weekNow, gymNow } from "./server.js";
 import { game, BADGES, MEDALS, GYMS, ITEMS, CAUGHT, GIFTS, STARTERS, DAYCARE, PARTY_MAX, TIERS, TUTORIAL, STREAK_NEED, progress, partyOf, itemsFor, trainerLevel, nameOf } from "./game.js";
 
@@ -59,10 +59,26 @@ function leagueRank(g) {
 export default class PokedexTrainer extends View {
   init(_props, cx) {
     this.handle = cx.focus_handle();
-    this.handle.focus();
+    if (!props()?.embedded) this.handle.focus();
     this.width = 1080;
     this.message = "";
+    this.lastReqSeq = 0;
     call("seen", "trainer").catch(() => {});
+  }
+
+  closeScreen() {
+    const overlay = props()?.overlay;
+    if (overlay) closeOverlay(overlay);
+    else run("layout.select", { stack: "screen", child: "work-body" });
+  }
+
+  openPartyPicker() {
+    if (props()?.embedded) {
+      setShared("pokedex.collection.req", { seq: Date.now(), mode: "party", returnTo: "trainer-screen" });
+      run("layout.select", { stack: "screen", child: "collection-screen" });
+    } else {
+      openOverlay({ mod: "pokedex-collection", kind: "dialog", width: 1040, height: 680, props: { party: true } });
+    }
   }
 
   share(cx) {
@@ -335,7 +351,7 @@ export default class PokedexTrainer extends View {
         .bg(C.screen).border_1().border_color(C.lineSoft).cursor_pointer()
         .tooltip("Add a caught Pokemon to your party")
         .hover(s => s.bg(C.panel).border_color(C.cyan + "88"))
-        .on_click(() => openOverlay({ mod: "pokedex-collection", kind: "dialog", width: 1040, height: 680, props: { party: true } }))
+        .on_click(() => this.openPartyPicker())
         .child(div().size(32).flex_none().rounded(16).bg(C.surface).border_1().border_color(C.lineSoft)
           .flex().items_center().justify_center()
           .child(image(`${ART}/pokeball.svg`).size(15).opacity(0.28)))
@@ -471,11 +487,17 @@ export default class PokedexTrainer extends View {
       ]);
   }
 
-  render() {
+  render(cx) {
     const g = game();
     const caught = shared(CAUGHT) ?? [];
     const party = partyOf(g);
     const overlay = props()?.overlay;
+    const embedded = Boolean(props()?.embedded);
+    const req = embedded ? shared("pokedex.trainer.req") : null;
+    if (embedded && req?.seq && req.seq !== this.lastReqSeq) {
+      this.lastReqSeq = req.seq;
+      cx.spawn(async () => { this.handle.focus(); });
+    }
     const v = gymNow(g);
     const gymView = v.gym || v.league || v.fame ? v : null;
     const narrowModal = this.width < 820;
@@ -508,7 +530,7 @@ export default class PokedexTrainer extends View {
       .p(12).gap(8).bg(C.surface).overflow_y_scrollbar()
       .child(this.section(`BATTLE PARTY  ${party.length}/${PARTY_MAX}`, this.link("trainer-party-edit", "Change party",
         "Add catches to your party or take them out",
-        () => openOverlay({ mod: "pokedex-collection", kind: "dialog", width: 1040, height: 680, props: { party: true } }))))
+        () => this.openPartyPicker())))
       .child(v_flex().flex_none().gap(6).children(this.partyGrid(party, g)))
       .child(this.section("KANTO BADGE CASE"))
       .child(this.badgeCase(g))
@@ -517,20 +539,26 @@ export default class PokedexTrainer extends View {
       .child(recentStrip("recent"));
 
     return v_flex().id("pokedex-trainer").size_full().overflow_hidden()
-      .bg(C.surface).border(1.5).border_color(C.frame).rounded(10).shadow_lg()
+      .bg(C.surface)
+      .when(!embedded, el => el.border(1.5).border_color(C.frame).rounded(10).shadow_lg())
       .text_color(C.cream).font_family("Geist")
       .on_size_change((size, cx) => { this.width = size.width / (Number(settings().zoom) || 1); cx.notify(); })
       .track_focus(this.handle)
       .on_key_down((e, cx) => {
+        if (e.keystroke === "escape" && embedded) {
+          this.closeScreen();
+          cx.stop_propagation();
+          return;
+        }
         if (e.keystroke !== "s") return;
         this.share(cx);
         cx.stop_propagation();
         cx.notify();
       })
-      // 1. Native Silph OS Visor Header (matches Kanto MK-I pane visors — no duplicate device shell)
+      // 1. Native Silph OS Visor Header (integrated inside the Pokedex screen)
       .child(v_flex().flex_none().bg(C.header).border_b(1).border_color(C.lineSoft)
         .child(div().h(2).w_full().bg(C.cyan))
-        .child(h_flex().h(46).px(14).gap(10).items_center()
+        .child(h_flex().h(44).px(14).gap(10).items_center()
           .child(div().size(28).flex_none().rounded(6).bg(C.surface).border_1().border_color(C.goldDim + "99")
             .flex().items_center().justify_center()
             .child(image(`${ART}/pokeball.svg`).size(17).flex_none()))
@@ -538,11 +566,12 @@ export default class PokedexTrainer extends View {
             .child(div().truncate().font_family(PIXEL).text_size(19).line_height("19px").text_color(C.cream).child("KANTO TRAINER LICENSE"))
             .child(div().text_size(9.5).font_semibold().text_color(C.muted).child("INDIGO LEAGUE / OFFICIAL FIELD PASSPORT")))
           .when(Boolean(this.message), el => el.child(div().flex_none().text_size(11).text_color(C.muted).child(this.message)))
+          .when(embedded, el => el.child(this.link("trainer-back", "\u2190 Terminals", "Return to terminals (Esc)", () => this.closeScreen())))
           .child(this.button("trainer-share", "Share on X", "Post your progress on X (S)", (_e, cx) => { this.share(cx); cx.notify(); }))
-          .when(Boolean(overlay), el => el.child(div().id("trainer-close").size(28).flex().items_center().justify_center()
+          .when(Boolean(overlay) || embedded, el => el.child(div().id("trainer-close").size(28).flex().items_center().justify_center()
             .rounded(5).bg(C.panel).border_1().border_color(C.line).cursor_pointer()
             .hover(el => el.bg(C.crimson).border_color(C.crimsonHi))
-            .on_click(() => closeOverlay(overlay))
+            .on_click(() => this.closeScreen())
             .child(svg("mods/pane/close.svg").size(12).text_color(C.cream))))))
       // 2. Unified Two-Column Silph OS Passport Body (stacks smoothly below 820px)
       .when(!narrowModal, el => el.child(div().flex().flex_row().items_stretch().flex_1().w_full().min_h(0).min_w(0)
@@ -556,7 +585,7 @@ export default class PokedexTrainer extends View {
         .when(Array.isArray(g.tutorial), el => el.child(this.oak(g)))
         .child(this.section(`BATTLE PARTY  ${party.length}/${PARTY_MAX}`, this.link("trainer-party-edit-narrow", "Change party",
           "Add catches to your party or take them out",
-          () => openOverlay({ mod: "pokedex-collection", kind: "dialog", width: 1040, height: 680, props: { party: true } }))))
+          () => this.openPartyPicker())))
         .child(v_flex().flex_none().gap(6).children(this.partyGrid(party, g)))
         .child(this.section("KANTO BADGE CASE"))
         .child(this.badgeCase(g))

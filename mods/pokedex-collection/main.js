@@ -1,6 +1,6 @@
 import { View, div, image, svg } from "gpui-kit";
 import { h_flex, v_flex, InputState, Input } from "gpui-base";
-import { shared, props, closeOverlay, nextCommand, settings } from "herdr";
+import { shared, props, closeOverlay, nextCommand, settings, run } from "herdr";
 import { POKEMON } from "./pokemon.js";
 import { game, nameOf, projectLabel, PARTY_MAX, levelOf, progress } from "./game.js";
 import { call, shareOnX } from "./server.js";
@@ -40,6 +40,7 @@ const isGen1 = id => Number.isInteger(id) && id >= 1 && id <= 151;
 
 export default class PokedexCollection extends View {
   init(_props, cx) {
+    this.handle = cx.focus_handle();
     const selected = props()?.pokemon;
     this.query = isGen1(selected) ? String(selected) : "";
     this.project = props()?.project ?? null;
@@ -47,6 +48,9 @@ export default class PokedexCollection extends View {
     this.label = props()?.label ?? this.project;
     this.partyMode = !this.project && Boolean(props()?.party);
     this.picking = Boolean(this.project) || this.partyMode;
+    this.returnTo = "work-body";
+    this.lastReqSeq = 0;
+    this.applyingReq = false;
     // filterMode: "all" | "caught" | "missing"
     this.filterMode = this.picking ? "caught" : "all";
     const initialCaught = shared(CAUGHT) ?? [];
@@ -60,18 +64,49 @@ export default class PokedexCollection extends View {
       value: this.query,
     });
     this.input.on("change", (_event, cx) => {
+      if (this.applyingReq) return;
       this.query = this.input.value();
       this.error = "";
       this.syncPick();
       cx.notify();
     });
-    this.input.focus();
+    if (!props()?.embedded) this.input.focus();
     cx.spawn(async cx => {
       for (;;) {
         await this.command(await nextCommand());
         cx.notify();
       }
     });
+  }
+
+  closeScreen() {
+    const overlay = props()?.overlay;
+    if (overlay) closeOverlay(overlay);
+    else run("layout.select", { stack: "screen", child: this.returnTo || "work-body" });
+  }
+
+  applyReq(req) {
+    if (!req?.seq || req.seq === this.lastReqSeq) return false;
+    this.lastReqSeq = req.seq;
+    this.project = req.project ?? null;
+    this.partner = req.partner ?? null;
+    this.label = req.label ?? this.project;
+    this.partyMode = !this.project && (req.mode === "party" || Boolean(req.party));
+    this.picking = Boolean(this.project) || this.partyMode;
+    this.returnTo = req.returnTo ?? "work-body";
+    this.filterMode = this.picking ? "caught" : "all";
+    const selected = req.pokemon;
+    const initialCaught = this.caught();
+    this.query = isGen1(selected) ? String(selected) : "";
+    this.applyingReq = true;
+    this.input.set_value(this.query);
+    this.applyingReq = false;
+    this.error = "";
+    this.message = "";
+    this.picked = isGen1(selected) ? selected
+      : isGen1(this.partner) ? this.partner
+      : initialCaught[0] ?? 1;
+    return true;
   }
 
   caught() {
@@ -189,7 +224,7 @@ export default class PokedexCollection extends View {
     cx.spawn(async (cx) => {
       try {
         await call("setPartner", this.project, id);
-        closeOverlay(props().overlay);
+        this.closeScreen();
       } catch (error) {
         this.error = error.message;
         cx.notify();
@@ -421,7 +456,11 @@ export default class PokedexCollection extends View {
           .when(isCaught, el => el.font_semibold()).child(p.name)));
   }
 
-  render() {
+  render(cx) {
+    const embedded = Boolean(props()?.embedded);
+    if (embedded && this.applyReq(shared("pokedex.collection.req"))) {
+      cx.spawn(async () => { this.input.focus(); });
+    }
     const g = game();
     const caught = this.caught();
     const shiny = g.shiny;
@@ -450,22 +489,29 @@ export default class PokedexCollection extends View {
     }
 
     return v_flex().id("pokedex-collection").size_full().min_w(0).min_h(0).overflow_hidden()
-      .bg(C.surface).border(1.5).border_color(C.frame).rounded(10).shadow_lg()
+      .bg(C.surface)
+      .when(!embedded, el => el.border(1.5).border_color(C.frame).rounded(10).shadow_lg())
       .text_color(C.cream).font_family("Geist")
+      .track_focus(this.handle)
       .on_size_change((size, cx) => {
         this.width = size.width / (Number(settings().zoom) || 1);
         cx.notify();
       })
       .on_key_down((e, cx) => {
+        if (e.keystroke === "escape" && embedded) {
+          this.closeScreen();
+          cx.stop_propagation();
+          return;
+        }
         if (this.picking || e.keystroke !== "ctrl-s") return;
         this.share(cx);
         cx.stop_propagation();
         cx.notify();
       })
-      // 1. Native Silph OS Visor Header (matches Kanto MK-I pane visors — no duplicate device shell)
+      // 1. Native Silph OS Visor Header (integrated inside the Pokedex screen)
       .child(v_flex().flex_none().bg(C.header)
         .child(div().h(2).w_full().bg(C.cyan))
-        .child(h_flex().h(46).px(14).gap(10).items_center()
+        .child(h_flex().h(44).px(14).gap(10).items_center()
           .child(div().size(28).flex_none().rounded(6).bg(C.surface).border_1().border_color(C.line)
             .flex().items_center().justify_center()
             .child(image(`${ART}/pokeball.svg`).size(17).flex_none()))
@@ -478,14 +524,20 @@ export default class PokedexCollection extends View {
             .child(div().size(6).rounded(3).bg(caught.length === 151 ? C.gold : C.cyan).flex_none())
             .child(div().font_family(PIXEL).text_size(12.5).text_color(C.cream).child(`${caught.length} / 151`))
             .child(div().text_size(10.5).font_semibold().text_color(C.lcd).child(`${pct}%`)))
+          .when(embedded, el => el.child(div().id("collection-back").h(24).px(8).flex_none().flex().items_center().rounded(4)
+            .bg(C.panel).border_1().border_color(C.line).text_size(10.5).font_semibold().text_color(C.cream)
+            .cursor_pointer().tooltip(this.returnTo === "trainer-screen" ? "Return to Trainer License (Esc)" : "Return to terminals (Esc)")
+            .hover(s => s.bg(C.raised).border_color(C.cyan))
+            .on_click(() => this.closeScreen())
+            .child(this.returnTo === "trainer-screen" ? "\u2190 Trainer" : "\u2190 Terminals")))
           .when(!this.picking && Boolean(this.message), el => el.child(div().flex_none().text_size(11).text_color(C.muted).child(this.message)))
           .when(!this.picking, el => el.child(this.button("collection-share", "Share on X", "Post your progress on X (Ctrl-S)",
             (_e, cx) => { this.share(cx); cx.notify(); })))
-          .when(Boolean(props()?.overlay), el => el.child(div().id("collection-close").size(28)
+          .when(Boolean(props()?.overlay) || embedded, el => el.child(div().id("collection-close").size(28)
             .flex_none().flex().items_center().justify_center().rounded(5)
             .bg(C.panel).border_1().border_color(C.line).cursor_pointer()
             .hover(el => el.bg(C.crimson).border_color(C.crimsonHi))
-            .on_click(() => closeOverlay(props().overlay))
+            .on_click(() => this.closeScreen())
             .child(svg("mods/pane/close.svg").size(12).text_color(C.cream)))))
         // Full-width subtle completion progress hairline
         .child(div().h(3).w_full().flex_none().flex().items_center().bg(C.surface).border_b(1).border_color(C.lineSoft)
@@ -503,6 +555,12 @@ export default class PokedexCollection extends View {
           .child(h_flex().h(34).flex_none().gap(8).items_center()
             .child(h_flex().flex_1().min_w(0).h_full().px(10).gap(8).items_center().rounded(6)
               .bg(C.screen).border_1().border_color(C.line)
+              .on_key_down((e, cx) => {
+                if (e.keystroke === "escape" && embedded) {
+                  this.closeScreen();
+                  cx.stop_propagation();
+                }
+              })
               .child(svg("mods/workspace-chrome/search.svg").size(14).flex_none().text_color(C.cyan))
               .child(Input.new(this.input).flex_1().min_w(0).h_full().text_size(12.5).text_color(C.cream)))
             .when(!this.picking, el => el.child(h_flex().h_full().flex_none().p(3).gap(3).rounded(6)

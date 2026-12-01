@@ -57,6 +57,20 @@ function find(node, id) {
 
 const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
 
+function activeScreen() {
+  const root = layout();
+  return find(root?.root ?? root, "screen")?.active ?? "work-body";
+}
+
+function showWorkspaceScreen() {
+  if (activeScreen() !== "work-body") run("layout.select", { stack: "screen", child: "work-body" });
+}
+
+function openCollection(req = {}) {
+  setShared("pokedex.collection.req", { seq: Date.now(), returnTo: "work-body", ...req });
+  run("layout.select", { stack: "screen", child: "collection-screen" });
+}
+
 function toggleSidebar() {
   const width = find(layout(), "sidebar")?.size?.px;
   if (!narrow()) setShared("sidebar.width", width);
@@ -149,11 +163,11 @@ function petScene(a) {
     .tooltip(`No. ${dexNumber(a.space_name)} \u00b7 Click to choose this project's mascot from your catches; right-click to open the collection`)
     .on_click((_e, cx) => {
       cx.stop_propagation();
-      openOverlay({ mod: "pokedex-collection", kind: "dialog", width: 1040, height: 680, props: { project: projectKey(a.space_name), label: a.space_name, partner: POKEMON[projectPet(a.space_name)] } });
+      openCollection({ mode: "mascot", project: projectKey(a.space_name), label: a.space_name, partner: POKEMON[projectPet(a.space_name)] });
     })
     .on_mouse_down("right", (_e, cx) => {
       cx.stop_propagation();
-      openOverlay({ mod: "pokedex-collection", kind: "dialog", width: 1040, height: 680, props: { pokemon: POKEMON[projectPet(a.space_name)] } });
+      openCollection({ mode: "inspect", pokemon: POKEMON[projectPet(a.space_name)] });
     })
     .child(image(`${ART}/pokeball-watermark.svg`).absolute().size(38).opacity(0.65))
     .child(pet)
@@ -259,6 +273,7 @@ export default class Agents extends View {
   }
 
   go(a, cx) {
+    showWorkspaceScreen();
     if (a.focused && a.status === "done") {
       this.mark(cx, a.address, true);
       delete this.held[a.address];
@@ -454,26 +469,33 @@ export default class Agents extends View {
   collectionButton(compact) {
     const count = (shared("pokedex.caught") ?? []).length;
     const pct = Math.max(count > 0 ? 4 : 0, Math.round((count / 151) * 100));
+    const active = activeScreen() === "collection-screen";
+    const toggleCollection = () => {
+      if (active && (shared("pokedex.collection.req")?.mode ?? "browse") === "browse") showWorkspaceScreen();
+      else openCollection({ mode: "browse" });
+    };
     if (compact) {
       return h_flex().id("pokedex-collection-open").flex_none().h(24).px(5).gap(3).items_center().justify_center()
-        .rounded(4).bg(SCREEN_DEEP).border_1().border_color(EDGE).cursor_pointer()
-        .tooltip(`Caught ${count} / 151 \u00b7 Open Kanto Pokedex`)
+        .rounded(4).bg(active ? SCREEN_PANEL : SCREEN_DEEP).border_1().border_color(active ? CYAN : EDGE).cursor_pointer()
+        .tooltip(`Caught ${count} / 151 \u00b7 ${active ? "Return to terminals" : "Open Kanto Pokedex"}`)
         .hover(el => el.border_color(CYAN))
-        .on_click(() => openOverlay({ mod: "pokedex-collection", kind: "dialog", width: 1040, height: 680 }))
+        .on_click(toggleCollection)
         .child(image(`${ART}/pokeball.svg`).size(12).flex_none())
         .child(div().font_family(PX).text_size(12).text_color(CREAM).child(String(count)));
     }
     return h_flex().id("pokedex-collection-open").flex_none()
       .h(34).px(10).gap(8).items_center()
-      .rounded(6).bg(SCREEN_DEEP).border_1().border_color(EDGE)
+      .rounded(6).bg(active ? SCREEN_PANEL : SCREEN_DEEP).border_1().border_color(active ? CYAN : EDGE)
       .border_b(2).shadow_sm().cursor_pointer()
-      .tooltip(`Caught ${count} / 151 \u00b7 Open Kanto Pokedex`)
+      .tooltip(`Caught ${count} / 151 \u00b7 ${active ? "Return to terminals" : "Open Kanto Pokedex"}`)
       .hover(el => el.bg(SCREEN_PANEL).border_color(CYAN))
-      .on_click(() => openOverlay({ mod: "pokedex-collection", kind: "dialog", width: 1040, height: 680 }))
+      .on_click(toggleCollection)
       .child(image(`${ART}/pokeball.svg`).size(18).flex_none())
       .child(v_flex().flex_1().min_w(0).gap(2)
         .child(h_flex().items_center().justify_between()
-          .child(div().font_family(PX).text_size(14).line_height("14px").text_color(CREAM).child("KANTO DEX"))
+          .child(h_flex().gap(5).items_center()
+            .when(active, el => el.child(div().size(5).rounded(3).bg(CYAN).flex_none()))
+            .child(div().font_family(PX).text_size(14).line_height("14px").text_color(CREAM).child("KANTO DEX")))
           .child(div().font_family(PX).text_size(12).line_height("12px").text_color(LCD).child(`${count} / 151`)))
         .child(div().h(3.5).w_full().rounded(2).bg("#1e342a").overflow_hidden()
           .child(div().h_full().rounded(2).bg(count === 151 ? GOLD : CYAN).w(`${pct}%`))))
@@ -520,7 +542,7 @@ export default class Agents extends View {
         .text_size(11.5)
         .cursor_pointer()
         .hover((el) => el.bg(LCD_HI).border_color(on ? CYAN : SCREEN))
-        .on_click(() => (this.listed.has(k.address) ? run("pane.focus", { terminal: k.address }) : this.peek(k.address)))
+        .on_click(() => { showWorkspaceScreen(); this.listed.has(k.address) ? run("pane.focus", { terminal: k.address }) : this.peek(k.address); })
         .child(projectIcon(project, 14))
         .child(div().flex_1().min_w(0).truncate().text_color(on ? SCREEN : INK.soft).when(on, el => el.font_semibold()).child(k.name || k.template || k.program?.name || k.address))
         .child(this.status({ status: st }, compact)));
@@ -742,7 +764,7 @@ export default class Agents extends View {
       .on_click((_e, cx) => this.go(a, cx))
       .on_mouse_down("right", (_e, cx) => {
         cx.stop_propagation();
-        openOverlay({ mod: "pokedex-collection", kind: "dialog", width: 1040, height: 680, props: { project: projectKey(a.space_name), label: a.space_name, partner: POKEMON[projectPet(a.space_name)] } });
+        openCollection({ mode: "mascot", project: projectKey(a.space_name), label: a.space_name, partner: POKEMON[projectPet(a.space_name)] });
       })
       .child(projectIcon(a.space_name, 44));
     const miniGrid = (members) => {
@@ -792,7 +814,7 @@ export default class Agents extends View {
         .on_click((_e, cx) => this.go(a, cx))
         .on_mouse_down("right", (_e, cx) => {
           cx.stop_propagation();
-          openOverlay({ mod: "pokedex-collection", kind: "dialog", width: 1040, height: 680, props: { project: projectKey(a.space_name), label: a.space_name, partner: POKEMON[projectPet(a.space_name)] } });
+          openCollection({ mode: "mascot", project: projectKey(a.space_name), label: a.space_name, partner: POKEMON[projectPet(a.space_name)] });
         })
         // Top optical accent edge (cyan laser bar when focused, crimson when blocked, soft specular highlight otherwise)
         .child(div().h(2.5).w_full().flex_none().bg(on ? CYAN : a.status === "blocked" ? LED_RED : LCD_HI))

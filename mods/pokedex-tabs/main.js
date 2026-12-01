@@ -80,6 +80,12 @@ export default class Tabs extends View {
       if (active >= 0) this.scroll.scroll_to_item(active);
     }
     const stop = (_e, cx) => cx.stop_propagation();
+    const root = layout(), sidebar = find(root, "sidebar"), w = window();
+    const screenNode = find(root?.root ?? root, "screen");
+    const inWorkspace = (screenNode?.active ?? "work-body") === "work-body";
+    const ensureWorkspace = () => {
+      if (!inWorkspace) run("layout.select", { stack: "screen", child: "work-body" });
+    };
 
     // Tactile charcoal hardware icon button (+, window controls)
     const hardwareIconBtn = (id, label, action, danger = false, tip = null) => div().id(id)
@@ -105,6 +111,7 @@ export default class Tabs extends View {
         .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); this.pressed = i; if (e.click_count === 2) run("tab.rename", { id: c.id }); })
         .on_mouse_up("left", () => {
           const from = this.pressed; this.pressed = null;
+          ensureWorkspace();
           if (from !== null && from !== i) run("tab.move", { id: shown[from].id, index: space.tabs.findIndex(x => x.id === c.id) + 1 });
           else run("tab.select", { id: c.id });
         })
@@ -126,7 +133,6 @@ export default class Tabs extends View {
             .child(svg("mods/pane/close.svg").size(11)))));
     };
 
-    const root = layout(), sidebar = find(root, "sidebar"), w = window();
     const lightsPadding = w?.platform === "macos" && w.titlebar === "none" && !w.fullscreen && root?.traffic_lights
       ? Math.max(10, (root.traffic_lights[0] + 64) / settings().zoom - (sidebar?.hidden ? 0 : sidebar?.size?.px ?? 0))
       : 10;
@@ -136,7 +142,7 @@ export default class Tabs extends View {
 
     // Tactile charcoal hardware panel buttons (FILES, CHANGES)
     const panelButton = (id, label, icon) => {
-      const on = panel && !panel.hidden && body?.active === id;
+      const on = inWorkspace && panel && !panel.hidden && body?.active === id;
       return h_flex().id(`panel-${id}`).h(28).px(10).gap(6).flex_none().items_center().rounded(6)
         .text_size(11.5).font_semibold().cursor_pointer()
         .border_1().border_color(on ? C.cyan : C.keyEdge).border_b(2).shadow_xs()
@@ -144,6 +150,7 @@ export default class Tabs extends View {
         .hover(s => s.bg(on ? C.ivoryHover : C.keyHi).border_color(C.cyan))
         .on_mouse_down("left", stop)
         .on_click(() => {
+          ensureWorkspace();
           if (on) run("layout.hide", { id: "panel" });
           else { run("layout.select", { stack: "panel-body", child: id }); run("layout.show", { id: "panel" }); }
         })
@@ -163,7 +170,7 @@ export default class Tabs extends View {
           .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } })
           .children(shown.map(item)))
         .child(hardwareIconBtn("tab-new", div().text_size(15).font_semibold().child("+"),
-          () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 }), false, "New terminal or agent"))
+          () => { ensureWorkspace(); openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 }); }, false, "New terminal or agent"))
         .when(enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))
         .when(enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))
         .when(w?.buttons, el => el

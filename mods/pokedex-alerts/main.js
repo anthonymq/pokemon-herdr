@@ -85,6 +85,13 @@ function findNode(node, id) {
   return null;
 }
 
+function showWorkspaceScreen() {
+  const root = layout();
+  if (findNode(root?.root ?? root, "screen")?.active !== "work-body") {
+    run("layout.select", { stack: "screen", child: "work-body" });
+  }
+}
+
 function mascotOf(spaceName) {
   if (!spaceName) return null;
   const key = (shared("pokedex.projects") ?? {})[spaceName] ?? spaceName;
@@ -109,6 +116,7 @@ export default class PokedexAlerts extends View {
     const first = needy()[0];
     if (c === "next-needy" || c === "peek") {
       if (!first) return notify({ title: "No agent needs you", level: "info", timeout: 2000 });
+      showWorkspaceScreen();
       run(c === "peek" ? "terminal.peek" : "agent.focus", { terminal: first.address });
       if (c === "next-needy") run("pane.focus", { terminal: first.address });
     } else if (c === "pin") {
@@ -116,6 +124,7 @@ export default class PokedexAlerts extends View {
       if (!me) return notify({ title: "Focus an agent to pin it", level: "info", timeout: 2000 });
       run("terminal.pin", { terminal: me.address, pinned: !me.pinned });
     } else if (c === "focus") {
+      showWorkspaceScreen();
       const view = findNode(layout()?.root ?? layout(), "view");
       run("layout.select", { stack: "view", child: view?.active === "focus" ? "main" : "focus" });
     }
@@ -199,10 +208,11 @@ export default class PokedexAlerts extends View {
         .child(div().truncate().text_size(10.5).text_color(C.muted).child(`${a.space_name} / ${a.tab_name}`))
         .child(h_flex().gap(4)
           .child(this.button(`al-j-${a.address}`, "Jump", () => {
+            showWorkspaceScreen();
             run("agent.focus", { terminal: a.address });
             run("pane.focus", { terminal: a.address });
           }, true))
-          .child(this.button(`al-p-${a.address}`, "Peek", () => run("terminal.peek", { terminal: a.address })))
+          .child(this.button(`al-p-${a.address}`, "Peek", () => { showWorkspaceScreen(); run("terminal.peek", { terminal: a.address }); }))
           .child(this.button(`al-n-${a.address}`, a.pinned ? "Unpin" : "Pin",
             () => run("terminal.pin", { terminal: a.address, pinned: !a.pinned })))));
   }
@@ -265,7 +275,7 @@ export default class PokedexAlerts extends View {
         .on_click((_e, cx) => {
           cx.stop_propagation();
           const next = list[shownAgents.length];
-          if (next) { run("agent.focus", { terminal: next.address }); run("pane.focus", { terminal: next.address }); }
+          if (next) { showWorkspaceScreen(); run("agent.focus", { terminal: next.address }); run("pane.focus", { terminal: next.address }); }
         })
         .child(`+${moreAgents}`)))
       .child(tuckBtn);
