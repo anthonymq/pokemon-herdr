@@ -1,6 +1,6 @@
 import { View, div, image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { agents, focused, props, run, spaces, shared, setShared, openOverlay, exec, theme, nextCommand, notify, window, layout } from "herdr";
+import { agents, focused, props, run, spaces, shared, setShared, openOverlay, exec, theme, nextCommand, notify, window, layout, settings } from "herdr";
 import { game, trainerLevel, options, BADGES, CAUGHT, ALERTS, ENCOUNTER_MS, WILD_MAX, STREAK_NEED } from "./game.js";
 import { call, streakNow, weekNow, rulesMismatch } from "./server.js";
 
@@ -177,9 +177,9 @@ export default class PokedexConsole extends View {
   }
 
   // Iconic Gen 1 Pokedex optical blue scanner dome with chrome/ivory ring, deep sapphire bowl, and glass speculars
-  lens(compact, working) {
-    const outer = compact ? 36 : 52;
+  lens(outer, working) {
     const r = Math.round(outer / 2);
+    const small = outer <= 44;
     return div().id("pokedex-sensor").relative().size(outer).flex_none()
       .rounded(r).bg(C.crimsonDeep).p(2.5).shadow_md().cursor_pointer()
       .tooltip("Open command palette")
@@ -187,62 +187,80 @@ export default class PokedexConsole extends View {
       .on_click(() => run("app.palette"))
       .hover(s => s.bg(C.lensCore))
       // Outer warm-ivory collar bezel
-      .child(div().size_full().rounded(r - 2).bg(C.bezelHi).border_b(1.5).border_color(C.bezelShade).p(compact ? 2.5 : 3.5)
+      .child(div().size_full().rounded(r - 2).bg(C.bezelHi).border_b(1.5).border_color(C.bezelShade).p(small ? 2.5 : 3.5)
         // Recessed deep sapphire lens housing
-        .child(div().size_full().rounded(r - 5).bg(C.lensRim).p(compact ? 2 : 3)
+        .child(div().size_full().rounded(r - 5).bg(C.lensRim).p(small ? 2 : 3)
           // Luminous cyan dome glass
           .child(div().relative().size_full().rounded(r - 7).bg(C.lensCore).overflow_hidden()
             // Subtle inner lower bounce reflection
-            .child(div().absolute().bottom(1).right(2).size(compact ? 7 : 12).rounded(8).bg("#8be7ff").opacity(0.45))
+            .child(div().absolute().bottom(1).right(2).size(small ? 8 : 12).rounded(8).bg("#8be7ff").opacity(0.45))
             // Primary upper-left crisp glass specular glint
-            .child(div().absolute().top(compact ? 2 : 4).left(compact ? 3 : 5).w(compact ? 6 : 11).h(compact ? 4 : 7).rounded(6).bg(C.lensGlint))
+            .child(div().absolute().top(small ? 2.5 : 4).left(small ? 3.5 : 5).w(small ? 8 : 11).h(small ? 5 : 7).rounded(6).bg(C.lensGlint))
             // Secondary pinpoint specular
-            .when(!compact, el => el.child(div().absolute().top(12).left(4).size(3.5).rounded(2).bg("#ffffff").opacity(0.8)))
+            .when(!small, el => el.child(div().absolute().top(12).left(4).size(3.5).rounded(2).bg("#ffffff").opacity(0.8)))
             // Breathing scanner pulse while any agent is actively working
             .when(working, el => el.child(div().absolute().inset_0().rounded(r - 7).bg("#ffffff")
               .loop("opacity", { from: 0.02, to: 0.28, period: 1300 }))))));
   }
 
   // Iconic Gen 1 jewel status LED (Red / Amber / Green) inside a recessed dark socket with glass catchlight
-  jewelLed(color, active, tip, pulse = false) {
-    return div().size(11).flex_none().rounded(6).bg(C.crimsonDeep).p(1.5).tooltip(tip)
-      .child(div().relative().size_full().rounded(5).bg(active ? color : "#541120")
+  jewelLed(color, active, tip, pulse = false, size = 11) {
+    return div().size(size).flex_none().rounded(Math.ceil(size / 2)).bg(C.crimsonDeep).p(1.5).tooltip(tip)
+      .child(div().relative().size_full().rounded(Math.ceil(size / 2)).bg(active ? color : "#541120")
         .when(active && pulse, el => el.loop("opacity", { from: 0.45, to: 1, period: 750 }))
-        .child(div().absolute().top(1).left(1.5).size(2.5).rounded(2).bg(active ? "#ffffff" : "#963346").opacity(active ? 0.9 : 0.45)));
+        .child(div().absolute().top(1).left(1).size(2).rounded(1).bg(active ? "#ffffff" : "#963346").opacity(active ? 0.9 : 0.45)));
   }
 
-  brand(compact) {
+  brand(w, tier) {
     const all = agents();
     const working = all.some(a => a.status === "working");
     const blocked = all.some(a => a.status === "blocked");
     const done = all.some(a => a.status === "done");
-    const w = window();
-    const macLights = w?.platform === "macos" && w.titlebar === "none" && !w.fullscreen;
+    const win = window();
+    const macLights = win?.platform === "macos" && win.titlebar === "none" && !win.fullscreen;
+    const isSpine = tier === "spine";
+    const isSlim = tier === "slim";
+    const leftW = isSlim ? Math.max(34, Math.round(w * 0.34)) : Math.min(104, Math.round(w * 0.34));
+
+    if (isSpine) {
+      return v_flex().relative().size_full().bg(C.crimson).overflow_hidden()
+        .child(div().h(1.5).w_full().flex_none().bg(C.crimsonHi).opacity(0.7))
+        .child(v_flex().flex_1().px(6).pt(macLights ? 28 : 10).pb(8).gap(9).items_center().justify_center()
+          .child(this.lens(42, working))
+          .child(h_flex().gap(5).items_center().justify_center()
+            .child(this.jewelLed(C.ledRed, blocked, blocked ? "Agents need your input" : "No blocked agents", true, 10))
+            .child(this.jewelLed(C.ledAmber, working, working ? "Agents actively working" : "No working agents", true, 10))
+            .child(this.jewelLed(C.ledGreen, true, done ? "Tasks completed · Herdr online" : "Herdr field system online", false, 10))))
+        .child(div().h(3).w_full().flex_none().bg(C.crimsonDeep).border_b(1).border_color(C.crimsonHi));
+    }
+
     return v_flex().relative().size_full().bg(C.crimson).overflow_hidden()
       // Subtle top lacquer catchlight
       .child(div().h(1.5).w_full().flex_none().bg(C.crimsonHi).opacity(0.7))
       // Main header body (clears macOS traffic lights when present)
-      .child(h_flex().flex_1().px(compact ? 8 : 14).pt(macLights ? 28 : (compact ? 6 : 10)).pb(compact ? 6 : 10).gap(12).items_center()
-        .when(compact, el => el.justify_center())
-        .child(this.lens(compact, working))
-        .when(!compact, el => el.child(v_flex().flex_1().min_w(0).gap(4)
-          // Top row: the iconic Gen 1 Red / Yellow / Green jewel LEDs + model stamp
-          .child(h_flex().gap(6).items_center()
-            .child(this.jewelLed(C.ledRed, blocked, blocked ? "Agents need your input" : "No blocked agents", true))
-            .child(this.jewelLed(C.ledAmber, working, working ? "Agents actively working" : "No working agents", true))
-            .child(this.jewelLed(C.ledGreen, true, done ? "Tasks completed · Herdr online" : "Herdr field system online", false))
+      .child(h_flex().flex_1().px(isSlim ? 8 : 14).pt(macLights ? 28 : (isSlim ? 8 : 10)).pb(isSlim ? 6 : 10).gap(isSlim ? 8 : 12).items_center()
+        .child(this.lens(isSlim ? 42 : 52, working))
+        .child(v_flex().flex_1().min_w(0).gap(isSlim ? 3 : 4)
+          // Top row: Gen 1 Red / Yellow / Green jewel LEDs + model stamp
+          .child(h_flex().gap(isSlim ? 4 : 6).items_center()
+            .child(this.jewelLed(C.ledRed, blocked, blocked ? "Agents need your input" : "No blocked agents", true, isSlim ? 9 : 11))
+            .child(this.jewelLed(C.ledAmber, working, working ? "Agents actively working" : "No working agents", true, isSlim ? 9 : 11))
+            .child(this.jewelLed(C.ledGreen, true, done ? "Tasks completed · Herdr online" : "Herdr field system online", false, isSlim ? 9 : 11))
             .child(div().flex_1())
-            .child(div().px(5).py(1).rounded(3).bg(C.crimsonDark).border_1().border_color(C.crimsonDeep)
-              .font_family(PIXEL).text_size(10).line_height("10px").text_color(C.creamSoft).child("MK-I")))
+            .when(!isSlim || w >= 175, el => el.child(div().px(5).py(1).rounded(3).bg(C.crimsonDark).border_1().border_color(C.crimsonDeep)
+              .font_family(PIXEL).text_size(isSlim ? 9 : 10).line_height("10px").text_color(C.creamSoft).child("MK-I"))))
           // Engraved POKEDEX wordmark & subtitle
-          .child(v_flex().gap(1)
-            .child(div().font_family(PIXEL).text_size(24).line_height("22px").text_color(C.cream).child("POKEDEX"))
-            .child(h_flex().gap(5).items_center()
-              .child(div().size(4).rounded(2).bg(C.lensCore))
-              .child(div().text_size(9.5).font_semibold().text_color(C.creamSoft).child("KANTO AGENT CONTROL")))))))
-      // Iconic Gen 1 stepped diagonal top-lid contour seam (responsive across all sidebar widths)
-      .when(!compact, el => el.child(h_flex().h(18).w_full().flex_none().items_stretch().overflow_hidden()
-        .child(v_flex().w(104).h(18).flex_none()
+          .child(v_flex().min_w(0).gap(1)
+            .child(div().truncate().font_family(PIXEL).text_size(isSlim ? 16 : (w >= 260 ? 24 : 19)).line_height(isSlim ? "16px" : "22px")
+              .text_color(C.cream).child("POKEDEX"))
+            .when(!isSlim, el => el.child(h_flex().min_w(0).gap(5).items_center()
+              .child(div().size(4).flex_none().rounded(2).bg(C.lensCore))
+              .child(div().truncate().text_size(9.5).font_semibold().text_color(C.creamSoft).child("KANTO AGENT CONTROL"))))
+            .when(isSlim, el => el.child(div().truncate().text_size(8.5).font_semibold().text_color(C.creamSoft)
+              .child(w >= 175 ? "KANTO CONTROL" : "MK-I"))))))
+      // Iconic Gen 1 stepped diagonal top-lid contour seam (responsive across slim & full widths)
+      .child(h_flex().h(18).w_full().flex_none().items_stretch().overflow_hidden()
+        .child(v_flex().w(leftW).h(18).flex_none()
           .child(div().h(13.5).w_full().bg(C.crimson))
           .child(div().h(3).w_full().bg(C.crimsonDeep))
           .child(div().h(1.5).w_full().bg(C.crimsonHi).opacity(0.75)))
@@ -251,8 +269,7 @@ export default class PokedexConsole extends View {
           .child(div().h(1.5).w_full().bg(C.crimson))
           .child(div().h(3).w_full().bg(C.crimsonDeep))
           .child(div().h(1.5).w_full().bg(C.crimsonHi).opacity(0.75))
-          .child(div().flex_1().w_full().bg("#9c142b")))))
-      .when(compact, el => el.child(div().h(3).w_full().flex_none().bg(C.crimsonDeep).border_b(1).border_color(C.crimsonHi)));
+          .child(div().flex_1().w_full().bg("#9c142b"))));
   }
 
   // Cylindrical Gen 1 Pokedex hinge spine separating the left main chassis from the right screen flap
@@ -276,18 +293,21 @@ export default class PokedexConsole extends View {
 
   // The trainer cartridge strip: level, streak and badge sockets; opens the trainer card inside the main screen.
   // Pending actions (starter choice, New Pokedex explainer, waiting gift) pulse in crimson/gold until done.
-  trainer(compact) {
+  trainer(w, tier) {
     const g = game();
     const streak = streakNow(g);
     const active = activeScreen() === "trainer-screen";
+    const isSpine = tier === "spine";
+    const isSlim = tier === "slim";
+    const earnedBadges = BADGES.filter(b => !b.rank && g.badges.includes(b.id)).length;
     const news = rulesMismatch() !== null ? "Sync rules: scripts/sync-game.sh"
       : !g.party.length ? "Choose your starter"
       : g.lifetime > 0 && !g.seen.includes("phase2") ? "New Pokedex: what changed"
       : g.gifts.pending.length ? "A gift is waiting" : null;
     const tip = `${news ? news + " \u00b7 " : ""}Trainer Lv ${trainerLevel(g)} \u00b7 ${(shared(CAUGHT) ?? []).length}/151 caught \u00b7 ${g.tasks} tasks \u00b7 ${active ? "return to terminals" : "open trainer card"}`;
 
-    // Outer recessed casing bezel around the backlit LCD cartridge
-    return h_flex().id("pokedex-trainer-open").flex_1().min_w(0).h(30).px(compact ? 5 : 8).gap(6).items_center()
+    return h_flex().id("pokedex-trainer-open").flex_1().min_w(0).h(30).px(isSpine ? 4 : isSlim ? 6 : 8).gap(isSlim ? 5 : 6).items_center()
+      .when(isSpine, el => el.justify_center())
       .rounded(6).bg(active ? C.lcdHi : C.lcd).border_1().border_color(active ? C.lensCore : C.crimsonDeep)
       .border_t(1.5).border_b(2).shadow_sm()
       .text_color(C.ink).text_size(11).cursor_pointer()
@@ -306,34 +326,41 @@ export default class PokedexConsole extends View {
       // Level badge pill
       .child(h_flex().flex_none().h(18).px(5).items_center().justify_center().rounded(3).bg(C.ink)
         .child(div().font_family(PIXEL).text_size(12).line_height("12px").text_color(C.lcd).child(`TR${trainerLevel(g)}`)))
-      .when(compact && Boolean(news), el => el.child(div().flex_none().size(6).rounded(3).bg(C.crimson)
+      .when(isSpine && Boolean(news), el => el.child(div().flex_none().size(6).rounded(3).bg(C.crimson)
         .loop("opacity", { from: 0.35, to: 1, period: 800 })))
-      .when(!compact && Boolean(news), el => el
+      .when(!isSpine && Boolean(news), el => el
         .child(div().size(6).flex_none().rounded(3).bg(C.crimson).loop("opacity", { from: 0.35, to: 1, period: 800 }))
-        .child(div().flex_1().min_w(0).truncate().font_semibold().text_color(C.crimsonDark).child(news)))
-      .when(!compact && !news, el => el
+        .when(w >= 165, el2 => el2.child(div().flex_1().min_w(0).truncate().font_semibold().text_color(C.crimsonDark).child(news))))
+      .when(!isSpine && !news, el => el
         .child(div().flex_none().font_semibold().text_color(streak ? "#b83b24" : C.ink + "99")
           .child(streak ? `\u2668${streak}` : `\u2668${weekNow(g)}/${STREAK_NEED}`))
         .child(div().flex_1())
-        .child(h_flex().flex_none().gap(2).items_center()
+        .when(tier === "full" && w >= 285, el2 => el2.child(h_flex().flex_none().gap(2).items_center()
           .children(BADGES.filter(b => !b.rank).map(b =>
             div().size(15).flex_none().rounded(3).bg(g.badges.includes(b.id) ? C.ink + "1f" : C.ink + "0d")
               .flex().items_center().justify_center()
               .child(image(`mods/pokedex-trainer/badges/${b.id}.png`).size(12).flex_none()
-                .when(!g.badges.includes(b.id), el => el.opacity(0.22)))))));
+                .when(!g.badges.includes(b.id), el3 => el3.opacity(0.22)))))))
+        .when(tier === "full" && w < 285, el2 => el2.child(div().flex_none().px(4).py(1).rounded(3).bg(C.ink + "18")
+          .font_family(PIXEL).text_size(10).text_color(C.ink).child(`${earnedBadges}/8`))));
   }
 
-  footer(compact) {
-    return h_flex().size_full().px(compact ? 8 : 12).py(8).gap(8).items_center()
+  footer(w, tier) {
+    const isSpine = tier === "spine";
+    const showSettingsLabel = tier === "full" && w >= 255;
+    return h_flex().size_full().px(isSpine ? 8 : tier === "slim" ? 8 : 12).py(8).gap(6).items_center()
       .bg(C.crimsonDark).border_t(2).border_color(C.crimsonDeep)
-      .when(compact, el => el.child(this.trainer(true)))
-      .when(!compact, el => el
-        .child(this.trainer(false))
+      .when(isSpine, el => el.child(this.trainer(w, tier)))
+      .when(!isSpine, el => el
+        .child(this.trainer(w, tier))
         .child(this.hardwareButton("pokedex-settings", "Open Look settings",
           () => run("app.settings", { section: "look" }),
-          h_flex().gap(5).items_center()
-            .child(svg(`${ART}/gear.svg`).size(12).flex_none().text_color(C.creamSoft))
-            .child(div().text_size(11).font_semibold().text_color(C.cream).child("Settings")))));
+          showSettingsLabel
+            ? h_flex().gap(5).items_center()
+                .child(svg(`${ART}/gear.svg`).size(12).flex_none().text_color(C.creamSoft))
+                .child(div().text_size(11).font_semibold().text_color(C.cream).child("Settings"))
+            : svg(`${ART}/gear.svg`).size(13).flex_none().text_color(C.creamSoft))
+          .when(!showSettingsLabel, b => b.w(30).px(0))));
   }
 
   // Crimson Right-Flap Hardware Control Deck: 34px recessed mini-LCD telemetry + switch bank + counter bay + amber LED
@@ -398,10 +425,11 @@ export default class PokedexConsole extends View {
     const role = props()?.role ?? "brand";
     const root = layout();
     const sidebarPx = findNode(root?.root ?? root, "sidebar")?.size?.px;
-    const compact = (sidebarPx !== undefined && sidebarPx < 160) || this.width < 160;
+    const w = Number.isFinite(sidebarPx) ? sidebarPx : (this.width / (Number(settings().zoom) || 1));
+    const tier = w < 115 ? "spine" : w < 220 ? "slim" : "full";
     return div().id("pokedex-console").size_full().min_w(0).overflow_hidden()
       .font_family("Geist")
       .on_size_change((size, cx) => { this.width = size.width; cx.notify(); })
-      .child(role === "hinge" ? this.hinge() : role === "status" ? this.status() : role === "footer" ? this.footer(compact) : this.brand(compact));
+      .child(role === "hinge" ? this.hinge() : role === "status" ? this.status() : role === "footer" ? this.footer(w, tier) : this.brand(w, tier));
   }
 }
