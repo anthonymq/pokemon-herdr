@@ -91,37 +91,51 @@ export default class PokedexConsole extends View {
     });
   }
 
-  // The tall grass count, and the two options. Clicking the alert chip cycles off, on, smart;
-  // clicking hard mode toggles it.
+  // The tall grass signal key and recessed hardware micro-switches (Alert, Hard mode).
   grassAndOptions(t) {
     const waiting = game().wild.filter((e) => Date.now() - e.at <= ENCOUNTER_MS).length;
     const o = options();
-    const keycap = (id, tip, onClick, bg, bgHover, border, child) => h_flex().id(id).flex_none().h(26).gap(5).items_center().px(8).rounded(5)
-      .bg(bg).border_1().border_color(border).border_t(1).border_b(2).shadow_xs()
-      .cursor_pointer().hover(s => s.bg(bgHover).border_color(C.lensCore))
-      .tooltip(tip).on_click(onClick).child(child);
+    const microSwitch = (id, tip, onClick, bg, pipColor, label, labelColor, value, valueColor) => h_flex()
+      .id(id).flex_none().h(19).px(6).gap(5).items_center().rounded(2.5)
+      .bg(bg).cursor_pointer().tooltip(tip)
+      .hover(s => s.bg(C.screenPanel))
+      .on_click(onClick)
+      .child(div().w(2.5).h(10).rounded(1.5).bg(pipColor).flex_none())
+      .child(div().font_family(PIXEL).text_size(11).line_height("11px").text_color(labelColor).child(label))
+      .child(div().font_family(PIXEL).text_size(11).line_height("11px").text_color(valueColor).child(value));
+
     return h_flex().flex_none().gap(6).items_center()
-      .when(waiting > 0, el => el.child(keycap("status-grass", "Wild Pokemon waiting: open the encounter",
-        () => run("mod.open", { name: "pokedex-encounter" }),
-        C.lcd, C.lcdHi, C.crimsonDeep,
-        h_flex().gap(5).items_center()
-          .child(image(`${ART}/pokeball.svg`).size(12).flex_none().loop("opacity", { from: 0.65, to: 1, period: 900 }))
-          .child(div().font_family(PIXEL).text_size(11.5).line_height("12px").text_color(C.ink).child(`GRASS ${waiting}/${WILD_MAX}`)))))
-      .child(keycap("status-alert", `New wild Pokemon alert ${ALERT_TIP[o.alert] ?? o.alert}. Click to change.`,
-        () => setOption("alert", ALERTS[(ALERTS.indexOf(o.alert) + 1) % ALERTS.length]),
-        o.alert === "off" ? C.key : "#14669e", o.alert === "off" ? C.keyHi : "#1b82c7", C.crimsonDeep,
-        h_flex().gap(4).items_center()
-          .child(div().size(5).rounded(3).bg(o.alert === "off" ? C.dim : C.lensGlint))
-          .child(div().text_color(o.alert === "off" ? C.muted : "#d6f2ff").child("Alert"))
-          .child(div().font_semibold().text_color("#ffffff").child(o.alert))))
-      .child(keycap("status-hard", o.hardMode ? "Hard mode: an agent left waiting 10 min makes its project's next task earn no XP. Click to turn off."
-        : "Hard mode off: nothing faints; a fast answer gives that project's next task +25% XP. Click to turn on.",
-        () => setOption("hardMode", !o.hardMode),
-        o.hardMode ? "#402016" : C.key, o.hardMode ? "#592b1e" : C.keyHi, o.hardMode ? C.ledAmber : C.keyEdge,
-        h_flex().gap(4).items_center()
-          .child(div().size(5).rounded(3).bg(o.hardMode ? C.ledRed : C.dim))
-          .child(div().text_color(o.hardMode ? C.ledAmber : C.muted).child("Hard"))
-          .child(div().font_semibold().text_color(o.hardMode ? C.ledAmber : C.cream).child(o.hardMode ? "on" : "off"))));
+      .when(waiting > 0, el => el.child(h_flex().id("status-grass").flex_none().h(22).px(7).gap(5).items_center().rounded(3)
+        .bg(C.lcd).border_1().border_color(C.crimsonDeep).border_b(1.5)
+        .cursor_pointer().tooltip("Wild Pokemon waiting: open the encounter")
+        .hover(s => s.bg(C.lcdHi).border_color(C.lensCore))
+        .on_click(() => run("mod.open", { name: "pokedex-encounter" }))
+        .child(image(`${ART}/pokeball.svg`).size(11).flex_none().loop("opacity", { from: 0.65, to: 1, period: 900 }))
+        .child(div().font_family(PIXEL).text_size(11.5).line_height("12px").text_color(C.ink).child(`GRASS ${waiting}/${WILD_MAX}`))))
+      .child(h_flex().flex_none().h(22).p(1.5).gap(1.5).items_center().rounded(4).bg(C.crimsonDeep)
+        .child(microSwitch(
+          "status-alert",
+          `New wild Pokemon alert ${ALERT_TIP[o.alert] ?? o.alert}. Click to change.`,
+          () => setOption("alert", ALERTS[(ALERTS.indexOf(o.alert) + 1) % ALERTS.length]),
+          C.screen,
+          o.alert === "off" ? C.dim : C.lensCore,
+          "ALERT",
+          C.muted,
+          String(o.alert).toUpperCase(),
+          o.alert === "off" ? C.dim : C.lensCore,
+        ))
+        .child(microSwitch(
+          "status-hard",
+          o.hardMode ? "Hard mode: an agent left waiting 10 min makes its project's next task earn no XP. Click to turn off."
+            : "Hard mode off: nothing faints; a fast answer gives that project's next task +25% XP. Click to turn on.",
+          () => setOption("hardMode", !o.hardMode),
+          o.hardMode ? "#2e1819" : C.screen,
+          o.hardMode ? C.ledRed : C.dim,
+          "HARD",
+          o.hardMode ? C.ledAmber : C.muted,
+          o.hardMode ? "ON" : "OFF",
+          o.hardMode ? C.ledAmber : C.dim,
+        )));
   }
 
   // Ahead/behind and uncommitted count for the focused terminal's folder.
@@ -317,61 +331,62 @@ export default class PokedexConsole extends View {
             .child(div().text_size(11).font_semibold().text_color(C.cream).child("Settings")))));
   }
 
-  // Crimson Right-Flap Hardware Control Deck: recessed dark mini-LCD telemetry + tactile hardware keys + amber LED
+  // Crimson Right-Flap Hardware Control Deck: 34px recessed mini-LCD telemetry + switch bank + counter bay + amber LED
   status() {
     const all = agents();
     const space = spaces().find(s => s.active);
     const current = all.find(a => a.address === focused()?.terminal);
     const t = theme();
     const counts = [
-      ["blocked", "Needs you", C.ledAmber], ["done", "Done", C.ledGreen],
-      ["working", "Working", C.lensCore], ["idle", "Idle", C.muted],
+      ["blocked", "NEEDS", C.ledAmber], ["done", "DONE", C.ledGreen],
+      ["working", "WORK", C.lensCore], ["idle", "IDLE", C.muted],
     ].map(([status, label, color]) => {
       const list = all.filter(a => a.status === status);
       const at = list.findIndex(a => a.address === focused()?.terminal);
       return { status, label, color, count: list.length, first: list[(at + 1) % list.length] };
     });
+    const visibleCounts = counts.filter(c => c.count > 0);
     const branch = spaces().find(s => s.active)?.branch;
     const g = this.git;
     const blocked = all.some(a => a.status === "blocked");
     return v_flex().size_full().min_w(0).bg("#98132a").overflow_hidden()
-      .child(div().h(1.5).w_full().flex_none().bg(C.crimsonHi).opacity(0.5))
-      .child(h_flex().flex_1().min_w(0).px(10).gap(8).items_center().border_b(2).border_color(C.crimsonDeep)
+      .child(div().h(1).w_full().flex_none().bg(C.crimsonHi).opacity(0.45))
+      .child(h_flex().flex_1().min_w(0).px(10).gap(6).items_center().border_b(1.5).border_color(C.crimsonDeep)
         // Recessed dark-phosphor mini-LCD readout (active space, program, git branch)
-        .child(h_flex().min_w(0).h(28).px(8).gap(7).items_center().rounded(5)
+        .child(h_flex().min_w(0).h(22).px(7).gap(6).items_center().rounded(3)
           .bg(C.screenDeep).border_1().border_color(C.crimsonDeep).border_t(1.5).text_size(11).text_color(C.muted)
-          .child(div().size(6).rounded(3).bg(C.lensCore).flex_none())
+          .child(div().size(5).rounded(3).bg(C.lensCore).flex_none())
           .child(div().min_w(0).max_w(160).truncate().font_semibold().text_color(C.cream).child(space?.name ?? "Herdr"))
           .when(Boolean(current), el => el
-            .child(div().w(1).h(11).flex_none().bg(C.screenLine))
-            .child(div().min_w(0).max_w(100).truncate().font_family(PIXEL).text_size(12).line_height("12px")
+            .child(div().w(1).h(10).flex_none().bg(C.screenLine))
+            .child(div().min_w(0).max_w(100).truncate().font_family(PIXEL).text_size(11.5).line_height("12px")
               .text_color(C.lcd).child((current.program?.name ?? current.app ?? "").toUpperCase())))
           .when(Boolean(branch), el => el
-            .child(div().w(1).h(11).flex_none().bg(C.screenLine))
-            .child(div().min_w(0).max_w(130).truncate().text_color(C.lensCore).child(`\u2387 ${branch}`))
-            .when(Boolean(g?.ahead), el => el.child(div().flex_none().font_semibold().text_color(C.ledGreen).child(`\u2191${g.ahead}`)))
-            .when(Boolean(g?.behind), el => el.child(div().flex_none().font_semibold().text_color(C.ledAmber).child(`\u2193${g.behind}`)))
-            .when(Boolean(g?.dirty), el => el.child(div().flex_none().font_semibold().text_color(C.cream).child(`\u25cf${g.dirty}`)))))
+            .child(div().w(1).h(10).flex_none().bg(C.screenLine))
+            .child(div().min_w(0).max_w(130).truncate().text_size(10.5).text_color(C.lensCore).child(`\u2387 ${branch}`))
+            .when(Boolean(g?.ahead), el => el.child(div().flex_none().text_size(10.5).font_semibold().text_color(C.ledGreen).child(`\u2191${g.ahead}`)))
+            .when(Boolean(g?.behind), el => el.child(div().flex_none().text_size(10.5).font_semibold().text_color(C.ledAmber).child(`\u2193${g.behind}`)))
+            .when(Boolean(g?.dirty), el => el.child(div().flex_none().text_size(10.5).font_semibold().text_color(C.cream).child(`\u25cf${g.dirty}`)))))
         .child(div().flex_1().min_w(4))
-        // Tactile Gen 1 hardware controls (Tall grass, Alert, Hard mode)
+        // Tactile Gen 1 hardware controls (Tall grass + recessed Alert/Hard switch bank)
         .child(this.grassAndOptions(t))
-        // Agent state jump buttons
-        .child(h_flex().flex_none().gap(5).items_center()
-          .children(counts.filter(c => c.count > 0).map(c =>
-            h_flex().id(`status-${c.status}`).flex_none().h(26).gap(5).items_center().px(8).rounded(5)
-              .bg(C.screenDeep).border_1().border_color(c.status === "blocked" ? C.ledAmber : C.crimsonDeep).border_b(2)
-              .cursor_pointer().hover(s => s.bg(C.screenPanel).border_color(c.color))
+        // Recessed agent counter bay
+        .when(visibleCounts.length > 0, el => el.child(h_flex().flex_none().h(22).p(1.5).gap(1.5).items_center().rounded(4).bg(C.crimsonDeep)
+          .children(visibleCounts.map(c =>
+            h_flex().id(`status-${c.status}`).flex_none().h(19).gap(4).items_center().px(6).rounded(2.5)
+              .bg(c.status === "blocked" ? "#2d1a14" : C.screenDeep)
+              .cursor_pointer().hover(s => s.bg(C.screenPanel))
               .tooltip(`Jump to ${c.first.program?.name ?? c.first.app ?? "agent"}`)
               .on_click(() => { showWorkspaceScreen(); run("agent.focus", { terminal: c.first.address }); })
-              .child(div().size(6).rounded(3).bg(c.color)
+              .child(div().size(5).rounded(3).bg(c.color)
                 .when(c.status === "blocked" || c.status === "working", el => el.loop("opacity", { from: 0.4, to: 1, period: 900 })))
-              .child(div().font_semibold().text_color(c.color).child(`${c.label} ${c.count}`)))))
+              .child(div().font_family(PIXEL).text_size(11).line_height("11px").text_color(c.color).child(`${c.label} ${c.count}`))))))
         // Gen 1 right-flap amber jewel indicator LED
-        .child(div().size(11).flex_none().rounded(6).bg(C.crimsonDeep).p(1.5)
+        .child(div().size(9).flex_none().rounded(5).bg(C.crimsonDeep).p(1.5)
           .tooltip(blocked ? "Attention required" : "Pokedex right-flap display online")
-          .child(div().relative().size_full().rounded(5).bg(C.ledAmber)
+          .child(div().relative().size_full().rounded(4).bg(C.ledAmber)
             .when(blocked, el => el.loop("opacity", { from: 0.45, to: 1, period: 750 }))
-            .child(div().absolute().top(1).left(1.5).size(2.5).rounded(2).bg("#ffffff").opacity(0.9)))));
+            .child(div().absolute().top(0.5).left(1).size(2).rounded(1).bg("#ffffff").opacity(0.9)))));
   }
 
   render() {

@@ -198,7 +198,7 @@
             {
               "id": "status",
               "type": "block",
-              "size": { "px": 42 },
+              "size": { "px": 34 },
               "content": { "mod": "pokedex-console", "props": { "role": "status" } }
             }
           ]
