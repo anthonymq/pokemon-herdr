@@ -197,7 +197,9 @@ export default class Picker extends View {
 
   glyph(t, st) {
     if (st === "working") return svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(C.cyan).spin(900);
-    return div().w(12).flex_none().text_color(st === "blocked" ? C.ledAmber : st === "done" ? C.ledGreen : C.dim)
+    return h_flex().size(12).flex_none().items_center().justify_center()
+      .text_size(12).line_height("12px")
+      .text_color(st === "blocked" ? C.ledAmber : st === "done" ? C.ledGreen : C.dim)
       .child(st === "idle" ? "\u25cb" : st ? "\u25cf" : "\u00b7");
   }
 
@@ -210,8 +212,9 @@ export default class Picker extends View {
   }
 
   keyChip(label) {
-    return div().px(6).py(2).rounded(4).bg(C.crimsonDark).border_1().border_color(C.crimsonDeep)
-      .text_size(10).font_semibold().text_color(C.creamSoft).child(label);
+    return h_flex().h(18).px(5).flex_none().items_center().justify_center().rounded(3)
+      .bg(C.crimsonDark).border_1().border_color(C.crimsonDeep)
+      .font_family(PIXEL).text_size(9.5).line_height("10px").text_color(C.creamSoft).child(label);
   }
 
   render() {
@@ -269,7 +272,7 @@ export default class Picker extends View {
           .when(on, (el) => el.bg(C.raised))
           .hover((s) => s.bg(C.raised))
           .on_click(() => this.go(r))
-          .child(div().w(12).font_bold().text_color(C.cyan).child("+"))
+          .child(h_flex().size(12).flex_none().items_center().justify_center().font_bold().text_color(C.cyan).child("+"))
           .child(div().flex_none().text_color(C.muted).child(path ? "new space in" : "new space"))
           .child(div().flex_1().min_w(0).truncate().font_semibold().text_color(C.cream).child(shown))
           .when(on, (el) => el.child(div().px(5).py(1).rounded(3).bg(C.screen).text_size(10.5).text_color(C.lcd).child("Enter")));
@@ -283,7 +286,7 @@ export default class Picker extends View {
           .when(on, (el) => el.bg(C.raised).text_color(C.cream))
           .hover((s) => s.bg(C.raised).text_color(C.cream))
           .on_click(() => this.go(r))
-          .child(div().w(12).text_color(C.cyan).child("+"))
+          .child(h_flex().size(12).flex_none().items_center().justify_center().text_color(C.cyan).child("+"))
           .child(label);
       }
       const who = r.mine.map((a) => a.program?.name ?? "agent").join(" \u00b7 ");
@@ -330,12 +333,13 @@ export default class Picker extends View {
           .child(div().flex_1().font_family(PIXEL).text_size(17).text_color(C.cream).child("QUICK SCAN / GO TO"))
           .child(h_flex().gap(4).items_center()
             .child(this.keyChip("\u2191\u2193"))
-            .child(this.keyChip("Enter"))
+            .child(this.keyChip("ENTER"))
             .child(this.keyChip("^D")))
-          .child(div().id("picker-esc").px(7).py(2).rounded(4).bg(C.key).border_1().border_color(C.keyEdge)
-            .text_size(10.5).font_semibold().text_color(C.cream).cursor_pointer()
-            .hover((s) => s.bg(C.ledRed).border_color(C.crimsonDeep))
-            .on_click(() => this.close()).child("Esc"))))
+          .child(h_flex().id("picker-esc").h(22).px(7).flex_none().items_center().justify_center().rounded(5)
+            .bg(C.key).border_1().border_color(C.keyEdge).border_b(2)
+            .font_family(PIXEL).text_size(10).line_height("10px").text_color(C.cream).cursor_pointer()
+            .hover((s) => s.bg(C.ledRed).border_color(C.crimsonDeep).text_color("#ffffff"))
+            .on_click(() => this.close()).child("ESC"))))
       // Search & results
       .child(v_flex().p(12).gap(10)
         .child(h_flex().h(36).flex_none().px(10).gap(8).items_center().rounded(6)

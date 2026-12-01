@@ -84,23 +84,17 @@ export default class Tabs extends View {
     const screenNode = find(root?.root ?? root, "screen");
     const activeScreenId = screenNode?.active ?? "work-body";
     const inWorkspace = activeScreenId === "work-body";
-    const SCREEN_LABELS = {
-      "trainer-screen": { label: "TRAINER", color: C.ledGreen },
-      "collection-screen": { label: "KANTO DEX", color: C.cyan },
-      "encounter-screen": { label: "ENCOUNTER", color: C.ledAmber },
-    };
-    const screenMeta = SCREEN_LABELS[activeScreenId] ?? null;
     const ensureWorkspace = () => {
       if (!inWorkspace) run("layout.select", { stack: "screen", child: "work-body" });
     };
 
-    // Tactile charcoal hardware icon button (+, window controls)
+    // Tactile charcoal hardware icon button (+, window controls) — Family A MD
     const hardwareIconBtn = (id, label, action, danger = false, tip = null) => div().id(id)
-      .size(28).flex_none().flex().items_center().justify_center().rounded(6)
+      .size(28).flex_none().flex().items_center().justify_center().rounded(5)
       .bg(C.key).border_1().border_color(C.keyEdge).border_b(2).shadow_xs()
       .text_color(C.ivory).cursor_pointer()
       .when(Boolean(tip), el => el.tooltip(tip))
-      .hover(s => s.bg(danger ? C.ledRed : C.keyHi).border_color(danger ? C.crimsonDeep : C.cyan + "99").text_color("#ffffff"))
+      .hover(s => s.bg(danger ? C.ledRed : C.keyHi).border_color(danger ? C.crimsonDeep : C.cyan).text_color("#ffffff"))
       .on_mouse_down("left", stop).on_click(action).child(label);
 
     const prefix = Boolean(shared("prefix.armed"));
@@ -147,10 +141,10 @@ export default class Tabs extends View {
     const enabled = shared("workspace.panels") ?? ["files", "changes"];
     this.syncPanel(space, panel, body, enabled);
 
-    // Tactile charcoal hardware panel buttons (FILES, CHANGES)
+    // Tactile charcoal hardware panel buttons (FILES, CHANGES) — Family A MD
     const panelButton = (id, label, icon) => {
       const on = inWorkspace && panel && !panel.hidden && body?.active === id;
-      return h_flex().id(`panel-${id}`).h(28).px(10).gap(6).flex_none().items_center().rounded(6)
+      return h_flex().id(`panel-${id}`).h(28).px(10).gap(6).flex_none().items_center().rounded(5)
         .text_size(11.5).font_semibold().cursor_pointer()
         .border_1().border_color(on ? C.cyan : C.keyEdge).border_b(2).shadow_xs()
         .bg(on ? C.ivory : C.key).text_color(on ? C.ink : C.ivory)
@@ -176,15 +170,6 @@ export default class Tabs extends View {
         .child(h_flex().id("tab-scroll").flex_1().min_w(0).h_full().items_center().gap(5).overflow_x_scrollbar().track_scroll(this.scroll)
           .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } })
           .children(shown.map(item)))
-        .when(Boolean(screenMeta), el => el.child(h_flex().id("tab-screen-pill").h(28).px(9).gap(6).flex_none().items_center()
-          .rounded(6).bg("#0e1a15").border_1().border_color(screenMeta.color + "99").border_b(2)
-          .cursor_pointer().tooltip("Return to terminals")
-          .hover(s => s.bg("#182c24").border_color(C.cyan))
-          .on_mouse_down("left", stop)
-          .on_click(() => ensureWorkspace())
-          .child(div().size(6).rounded(3).bg(screenMeta.color).flex_none())
-          .child(div().font_family("PxPlus IBM VGA 8x16").text_size(11.5).line_height("12px").text_color(C.ivory).child(screenMeta.label))
-          .child(svg("mods/pane/close.svg").size(10).flex_none().text_color(C.creamSoft))))
         .child(hardwareIconBtn("tab-new", div().text_size(15).font_semibold().child("+"),
           () => { ensureWorkspace(); openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 }); }, false, "New terminal or agent"))
         .when(enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))

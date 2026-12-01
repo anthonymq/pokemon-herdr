@@ -68,7 +68,7 @@
         {
           "id": "sidebar-footer",
           "type": "block",
-          "size": { "px": 50 },
+          "size": { "px": 44 },
           "content": { "mod": "pokedex-console", "props": { "role": "footer" } }
         }
       ]
@@ -214,7 +214,7 @@
             {
               "id": "status",
               "type": "block",
-              "size": { "px": 34 },
+              "size": { "px": 44 },
               "content": { "mod": "pokedex-console", "props": { "role": "status" } }
             }
           ]

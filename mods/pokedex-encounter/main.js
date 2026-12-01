@@ -17,8 +17,8 @@ const C = {
   header: "#13231d",
   screenDeep: "#0e1a15",
   screen: "#13221c",
-  panel: "#192e25",
-  raised: "#234033",
+  panel: "#182c24",
+  raised: "#223d32",
   line: "#2b4d3e",
   lineSoft: "#1e362c",
   frame: "#356352",
@@ -145,9 +145,9 @@ export default class PokedexEncounter extends View {
   }
 
   radarBadge() {
-    return div().size(28).flex_none().rounded(6).bg(C.surface).border_1().border_color(C.line)
+    return div().size(26).flex_none().rounded(5).bg(C.surface).border_1().border_color(C.line)
       .flex().items_center().justify_center()
-      .child(image(`${ART}/pokeball.svg`).size(17).flex_none());
+      .child(image(`${ART}/pokeball.svg`).size(16).flex_none());
   }
 
   section(label, right = null) {
@@ -198,40 +198,41 @@ export default class PokedexEncounter extends View {
     const meta = BALL[ballKey];
     const pct = Math.max(0, Math.min(100, Math.round(rateFrac * 100)));
     if (disabled) {
-      return h_flex().id(id).w_full().overflow_hidden().rounded(7)
+      return h_flex().id(id).w_full().overflow_hidden().rounded(6)
         .bg(C.screen).border_1().border_color(C.lineSoft).opacity(0.45)
         .child(div().w(3).h_full().bg(C.lineSoft).flex_none())
         .child(v_flex().flex_1().p(9).gap(6)
           .child(h_flex().gap(9).items_center()
-            .child(div().size(34).flex_none().rounded(6).bg(C.surface).border_1().border_color(C.lineSoft)
+            .child(div().size(34).flex_none().rounded(5).bg(C.surface).border_1().border_color(C.lineSoft)
               .flex().items_center().justify_center()
               .child(image(meta.icon).size(20).flex_none()))
             .child(v_flex().flex_1().min_w(0).gap(2)
               .child(h_flex().gap(5).items_center()
-                .child(div().font_family(PIXEL).text_size(13).text_color(C.muted).child(meta.name.toUpperCase()))
+                .child(div().font_family(PIXEL).text_size(13).line_height("14px").text_color(C.muted).child(meta.name.toUpperCase()))
                 .child(div().px(4).py(0.5).rounded(3).bg(C.surface).font_family(PIXEL).text_size(9.5).text_color(C.dim).child(`[${meta.key}]`)))
-              .child(div().text_size(10.5).text_color(C.dim).child("Out of stock (\u00d70)")))
-            .child(div().font_family(PIXEL).text_size(14).text_color(C.dim).child(`${pct}%`)))
+              .child(div().font_family(PIXEL).text_size(9.5).text_color(C.dim).child("OUT OF STOCK (\u00d70)")))
+            .child(div().px(7).py(3).rounded(4).bg(C.surface).border_1().border_color(C.lineSoft)
+              .font_family(PIXEL).text_size(13.5).line_height("14px").text_color(C.dim).child(`${pct}%`)))
           .child(div().h(4).w_full().rounded(2).bg(C.surface)));
     }
 
-    return h_flex().id(id).w_full().overflow_hidden().rounded(7)
+    return h_flex().id(id).w_full().overflow_hidden().rounded(6)
       .bg(primary ? C.lcd : C.panel)
-      .border_1().border_color(primary ? C.lcd : meta.accent + "77").border_b(2)
+      .border_1().border_color(primary ? "#9eb87e" : meta.accent + "77").border_b(2)
       .cursor_pointer()
       .hover(el => el.bg(primary ? C.lcdHi : C.raised).border_color(C.cyan))
       .on_click(onClick)
       .child(div().w(3.5).h_full().bg(meta.accent).flex_none())
       .child(v_flex().flex_1().p(9).gap(6)
         .child(h_flex().gap(9).items_center()
-          .child(div().size(34).flex_none().rounded(6)
+          .child(div().size(34).flex_none().rounded(5)
             .bg(primary ? C.ink + "16" : C.screenDeep)
             .border_1().border_color(primary ? C.ink + "2a" : C.line)
             .flex().items_center().justify_center()
             .child(image(meta.icon).size(22).flex_none()))
           .child(v_flex().flex_1().min_w(0).gap(2)
             .child(h_flex().gap(5).items_center()
-              .child(div().font_family(PIXEL).text_size(13.5).line_height("14px")
+              .child(div().font_family(PIXEL).text_size(13).line_height("14px")
                 .text_color(primary ? C.ink : C.cream).child(meta.name.toUpperCase()))
               .child(div().px(4).py(0.5).rounded(3)
                 .bg(primary ? C.ink : C.screenDeep)
@@ -239,8 +240,8 @@ export default class PokedexEncounter extends View {
                 .font_family(PIXEL).text_size(9.5)
                 .text_color(primary ? C.lcd : C.muted).child(`[${meta.key}]`)))
             .child(h_flex().gap(6).items_center()
-              .child(div().text_size(10.5).font_semibold().text_color(primary ? C.inkSoft : C.muted)
-                .child(ballKey === "poke" ? "Encounter stock" : "From item bag"))
+              .child(div().font_family(PIXEL).text_size(9.5).text_color(primary ? C.inkSoft : C.muted)
+                .child(ballKey === "poke" ? "ENCOUNTER STOCK" : "FROM ITEM BAG"))
               .child(div().px(4).py(0.5).rounded(3).bg(primary ? C.ink + "18" : C.screenDeep)
                 .font_family(PIXEL).text_size(10).text_color(primary ? C.ink : C.cream).child(`\u00d7${count}`))))
           .child(div().px(7).py(3).rounded(4).bg(primary ? C.ink : C.screenDeep)
@@ -253,9 +254,10 @@ export default class PokedexEncounter extends View {
   }
 
   actionButton(id, label, onClick, primary = true) {
-    return div().id(id).w_full().h(34).flex().items_center().justify_center().rounded(6)
-      .bg(primary ? C.lcd : C.panel).border_1().border_color(primary ? C.lcd : C.line).border_b(2)
-      .font_family(PIXEL).text_size(13).text_color(primary ? C.ink : C.cream).cursor_pointer()
+    return div().id(id).w_full().h(30).flex().items_center().justify_center().rounded(4)
+      .bg(primary ? C.lcd : C.panel).border_1().border_color(primary ? "#9eb87e" : C.line)
+      .when(primary, el => el.border_b(2))
+      .font_family(PIXEL).text_size(11.5).line_height("12px").text_color(primary ? C.ink : C.cream).cursor_pointer()
       .hover(el => el.bg(primary ? C.cyan : C.raised).border_color(C.cyan).text_color(primary ? C.ink : C.cream))
       .on_click(onClick).child(label);
   }
@@ -509,22 +511,17 @@ export default class PokedexEncounter extends View {
       // Native Silph OS Battle Visor Header
       .child(v_flex().flex_none().bg(C.header).border_b(1).border_color(C.lineSoft)
         .child(div().h(2).w_full().bg(list.length ? C.gold : C.cyan))
-        .child(h_flex().h(44).px(14).gap(10).items_center()
+        .child(h_flex().h(40).px(14).gap(8).items_center()
           .child(this.radarBadge())
           .child(v_flex().flex_1().min_w(0).gap(1)
-            .child(div().truncate().font_family(PIXEL).text_size(19).line_height("19px").text_color(C.cream).child("WILD ENCOUNTER"))
+            .child(div().truncate().font_family(PIXEL).text_size(18).line_height("18px").text_color(C.cream).child("WILD ENCOUNTER"))
             .child(div().text_size(9.5).font_semibold().text_color(C.muted).child("SILPH OS / TALL GRASS RADAR \u00b7 KANTO SECTOR")))
-          .child(h_flex().flex_none().h(26).px(9).gap(6).items_center().rounded(5).bg(C.surface).border_1().border_color(C.line)
+          .child(h_flex().flex_none().h(26).px(9).gap(6).items_center().rounded(4).bg(C.surface).border_1().border_color(C.line)
             .child(div().size(6).rounded(3).bg(list.length ? C.ledAmber : C.dim).flex_none())
             .child(div().font_family(PIXEL).text_size(12).text_color(list.length ? C.ledAmber : C.muted).child(`TALL GRASS ${list.length} / ${WILD_MAX}`)))
-          .when(embedded, el => el.child(div().id("enc-back").h(24).px(8).flex_none().flex().items_center().rounded(4)
-            .bg(C.panel).border_1().border_color(C.line).text_size(10.5).font_semibold().text_color(C.cream)
-            .cursor_pointer().tooltip("Return to terminals (Esc)")
-            .hover(s => s.bg(C.raised).border_color(C.cyan))
-            .on_click(close)
-            .child("\u2190 Terminals")))
-          .when(Boolean(overlay) || embedded, el => el.child(div().id("enc-x").size(28).flex().items_center().justify_center()
-            .rounded(5).bg(C.panel).border_1().border_color(C.line).cursor_pointer()
+          .when(Boolean(overlay) || embedded, el => el.child(div().id("enc-x").size(26).flex_none().flex().items_center().justify_center()
+            .rounded(4).bg(C.panel).border_1().border_color(C.line).cursor_pointer()
+            .tooltip("Return to terminals (Esc)")
             .hover(el => el.bg(C.crimson).border_color(C.crimsonHi)).on_click(close)
             .child(svg("mods/pane/close.svg").size(12).text_color(C.cream))))))
       // Seamless Widescreen Body (or stacked on narrow)

@@ -49,6 +49,8 @@ const BEZEL = "#e6e0d0";
 const BEZEL_HI = "#f6f2e7";
 const BEZEL_SHADE = "#ada694";
 const KEY = "#252a30";
+const KEY_HOVER = "#333a43";
+const KEY_EDGE = "#14171b";
 const LCD = "#d6ecb6";
 const SCREEN = "#0e1a15";
 const SCREEN_PANEL = "#172b22";
@@ -574,22 +576,23 @@ export default class Spaces extends View {
 
     // Gen 1 Pokedex Titanium-Ivory Screen Bezel across ALL widths (spine, slim, full)
     return v_flex().id("sp-root").size_full().min_h(0).bg(CHASSIS)
-      .px(isSpine ? 5 : isSlim ? 7 : 10).pt(4).pb(isSpine ? 6 : isSlim ? 6 : 8).gap(isSpine ? 4 : isSlim ? 5 : 6).text_size(13)
+      .pb(isSpine ? 6 : isSlim ? 6 : 8).gap(isSpine ? 4 : isSlim ? 5 : 6).text_size(13)
       .on_size_change((size, cx) => { this.width = size.width; cx.notify(); })
-      // Section header strip
-      .child(h_flex().h(isSpine ? 22 : 24).flex_none().px(2).items_center().justify_between().text_color(CREAM)
+      // Section header strip (twin of pokedex-agents header)
+      .child(h_flex().h(28).flex_none().px(isSpine ? 6 : 10).items_center().justify_between().text_color(CREAM).gap(isSpine ? 4 : 6)
         .child(h_flex().min_w(0).gap(6).items_center()
-          .child(div().size(isSpine ? 8 : 10).rounded(5).border_1().border_color(CREAM).bg(TRIM).flex_none())
-          .when(!isSpine, el => el.child(div().truncate().font_family(PX).text_size(isSlim ? 13 : 14).line_height("14px").text_color(CREAM)
+          .child(div().size(10).rounded(5).bg(CHASSIS_DEEP).p(2).flex_none()
+            .child(div().size_full().rounded(3).bg(TRIM)))
+          .when(!isSpine, el => el.child(div().truncate().font_family(PX).text_size(13).line_height("13px").text_color(CREAM)
             .child(tier === "full" && w >= 256 ? "PROJECTS / SPACES" : "SPACES"))))
-        .child(div().id("space-new").size(isSpine ? 20 : 22).flex_none().flex().items_center().justify_center()
-          .rounded(4).bg(CHASSIS_DARK).border_1().border_color(CHASSIS_DEEP)
-          .font_family(PX).text_size(15).line_height("15px").text_color(CREAM)
+        .child(div().id("space-new").size(22).flex_none().flex().items_center().justify_center()
+          .rounded(5).bg(KEY).border_1().border_color(KEY_EDGE).border_b(2)
+          .font_family(PX).text_size(14).line_height("14px").text_color(CREAM)
           .cursor_pointer().tooltip("New space")
-          .hover(s => s.bg(CHASSIS_HI).border_color(CREAM))
+          .hover(s => s.bg(KEY_HOVER).border_color(TRIM))
           .on_click(() => run("space.new")).child("+")))
       // Iconic Gen 1 Titanium-Ivory Screen Bezel
-      .child(v_flex().flex_1().min_h(0)
+      .child(v_flex().flex_1().min_h(0).mx(isSpine ? 5 : isSlim ? 7 : 10)
         .rounded(isSpine ? 6 : 8).rounded_bl(isSpine ? 12 : isSlim ? 14 : 18)
         .bg(BEZEL).border_1().border_color(CHASSIS_DEEP)
         .border_t(1.5).border_b(2.5).shadow_md()

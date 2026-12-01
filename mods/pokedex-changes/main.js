@@ -317,51 +317,59 @@ export default class PokedexChanges extends View {
       .child(h_flex().h(34).flex_none().px(10).gap(7).items_center().bg(C.screen).border_b(1.5).border_color(C.line)
         .child(div().size(7).flex_none().rounded(4).bg(C.cyan))
         .child(svg("mods/changes/changes.svg").size(13).flex_none().text_color(C.cyan))
-        .child(div().flex_none().px(6).py(1.5).rounded(4).bg(C.lcd).border_1().border_color(C.lcd)
-          .font_family(PX).text_size(14).line_height("14px").text_color(C.ink).child("CHANGES"))
-        .child(div().px(5).py(1).rounded(4).bg(C.panel).border_1().border_color(C.line).text_size(10).text_color(C.muted).child(`${this.files.length} files`))
+        .child(h_flex().flex_none().h(20).px(6).items_center().rounded(3).bg(C.lcd).border_1().border_color(C.lcd)
+          .child(div().font_family(PX).text_size(13).line_height("13px").text_color(C.ink).child("CHANGES")))
+        .child(h_flex().flex_none().h(20).px(6).items_center().rounded(3).bg("#182c24").border_1().border_color(C.line)
+          .child(div().text_size(10).text_color(C.muted).child(`${this.files.length} files`)))
         .child(div().flex_1())
         .child(div().text_size(11).font_semibold().text_color(C.ledGreen).child(`+${add}`))
         .child(div().text_size(11).font_semibold().text_color(C.ledRed).child(`−${del}`))
-        .child(div().id("changes-close").size(22).flex_none().flex().items_center().justify_center().rounded(4)
-          .bg(C.panel).border_1().border_color(C.line).text_color(C.cream).cursor_pointer().tooltip("Hide Changes panel")
+        .child(div().id("changes-close").size(24).flex_none().flex().items_center().justify_center().rounded(4)
+          .bg("#182c24").border_1().border_color(C.line).text_color(C.cream).cursor_pointer().tooltip("Hide Changes panel")
           .hover(s => s.bg(C.ledRed).border_color(C.ledRed).text_color("#ffffff"))
           .on_click(() => run("layout.hide", { id: "panel" }))
-          .child(svg("mods/pokedex-pane/close.svg").size(11))))
-      .child(div().flex_1().min_h(96).max_h(this.files.length ? (this.files.length * 28 + 14) : 140).relative().border_b(1).border_color(C.lineDim)
-        .child(v_flex().id("changes-list").absolute().inset_0().overflow_y_scroll().p(6).children(this.files.map((f) => {
-          const parts = f.path.split("/"), name = parts.pop();
-          const badgeCol = f.status === "A" ? C.ledGreen : f.status === "D" || f.status === "U" ? C.ledRed : C.ledAmber;
-          return h_flex().id(`change-${f.path}`).h(27).flex_none().px(8).gap(8).items_center().rounded(5).cursor_pointer()
-            .when(this.open === f.path, (e) => e.bg(C.raised).border_l(2).border_color(C.cyan))
-            .hover((s) => s.bg(C.panel))
-            .on_click((_e, cx) => this.pick(f.path, cx))
-            .child(div().w(16).h(16).flex_none().rounded(3).bg(C.screen).border_1().border_color(badgeCol + "66")
-              .flex().items_center().justify_center().font_family(PX).text_size(10.5).text_color(badgeCol).child(f.status))
-            .child(h_flex().flex_1().min_w(0).child(div().text_color(C.dim).truncate().child(parts.length ? parts.join("/") + "/" : "")).child(div().max_w(260).min_w(0).truncate().text_color(C.cream).child(name)))
-            .when(f.add > 0, (e) => e.child(div().text_size(11).text_color(C.ledGreen).child(`+${f.add}`)))
-            .when(f.del > 0, (e) => e.child(div().text_size(11).text_color(C.ledRed).child(`−${f.del}`)));
-        })).when(!this.files.length, (e) => e.child(v_flex().size_full().items_center().justify_center().p(12).gap(6)
-          .child(svg("mods/changes/changes.svg").size(22).text_color(this.error ? C.ledAmber : C.dim))
-          .child(div().font_family(PX).text_size(13).text_color(C.cream)
-            .child(this.error === "Not a git repository" ? "NO GIT REPOSITORY" : this.loading ? "SCANNING CHANGES" : this.root ? "WORKING TREE CLEAN" : "NO FOLDER"))
-          .child(div().text_size(11).text_color(C.muted)
-            .child(this.error && this.error !== "Not a git repository" ? this.error
-              : this.error === "Not a git repository" ? "Focus a terminal inside a git repo to inspect diffs."
-              : this.loading ? "Checking repository status..."
-              : this.root ? "No uncommitted changes in this repository."
-              : "No active working directory.")))))
-        .child(Scrollbar.vertical("changes-list").absolute().inset_0()))
-      .when(this.limited, el => el.child(div().px(12).py(4).text_size(11).text_color(C.dim).child("Showing the first 1,000 changed files")))
-      .child(div().flex_1().min_h(0).relative().font_family(settings().font_family ?? "JetBrains Mono").text_size(size)
-        .child(div().id("changes-diff-x").size_full().overflow_x_scrollbar()
-          .child(div().w_full().min_w(Math.max(300, this.longest * charWidth(size) + this.gutter(size) + 20)).h_full().child(v_virtual_list("changes-diff", this.rows.length, rowHeight(size), (i) => String(i),
-            (range) => this.rows.slice(range.start, range.end).map((row) => this.diffRow(row, size))).size_full())))
-        .child(Scrollbar.vertical("changes-diff").viewport_from_layout().absolute().inset_0())
-        .when(!this.open && this.files.length > 0, (e) => e.child(div().absolute().top(6).px(12).text_size(11).text_color(C.muted).child("Select a file to view its changes"))))
+          .child(svg("mods/pokedex-pane/close.svg").size(12))))
+      .when(!this.files.length, el => el.child(v_flex().id("changes-empty").flex_1().min_h(0).items_center().justify_center().p(16).gap(6)
+        .child(svg("mods/changes/changes.svg").size(24).text_color(this.error ? C.ledAmber : C.dim))
+        .child(div().font_family(PX).text_size(13).text_color(C.cream)
+          .child(this.error === "Not a git repository" ? "NO GIT REPOSITORY" : this.loading ? "SCANNING CHANGES" : this.root ? "WORKING TREE CLEAN" : "NO FOLDER"))
+        .child(div().text_size(11).text_color(C.muted)
+          .child(this.error && this.error !== "Not a git repository" ? this.error
+            : this.error === "Not a git repository" ? "Focus a terminal inside a git repo to inspect diffs."
+            : this.loading ? "Checking repository status..."
+            : this.root ? "No uncommitted changes in this repository."
+            : "No active working directory."))))
+      .when(this.files.length > 0, el => el
+        .child(div().flex_1().min_h(96).max_h(this.files.length * 28 + 14).relative().border_b(1).border_color(C.lineDim)
+          .child(v_flex().id("changes-list").absolute().inset_0().overflow_y_scroll().p(6).children(this.files.map((f) => {
+            const parts = f.path.split("/"), name = parts.pop();
+            const badgeCol = f.status === "A" ? C.ledGreen : f.status === "D" || f.status === "U" ? C.ledRed : C.ledAmber;
+            return h_flex().id(`change-${f.path}`).h(27).flex_none().px(8).gap(8).items_center().rounded(5).cursor_pointer()
+              .when(this.open === f.path, (e) => e.bg(C.raised).border_l(2).border_color(C.cyan))
+              .hover((s) => s.bg(C.panel))
+              .on_click((_e, cx) => this.pick(f.path, cx))
+              .child(div().w(16).h(16).flex_none().rounded(3).bg(C.screen).border_1().border_color(badgeCol + "66")
+                .flex().items_center().justify_center().font_family(PX).text_size(10.5).text_color(badgeCol).child(f.status))
+              .child(h_flex().flex_1().min_w(0).child(div().text_color(C.dim).truncate().child(parts.length ? parts.join("/") + "/" : "")).child(div().max_w(260).min_w(0).truncate().text_color(C.cream).child(name)))
+              .when(f.add > 0, (e) => e.child(div().text_size(11).text_color(C.ledGreen).child(`+${f.add}`)))
+              .when(f.del > 0, (e) => e.child(div().text_size(11).text_color(C.ledRed).child(`−${f.del}`)));
+          })))
+          .child(Scrollbar.vertical("changes-list").absolute().inset_0()))
+        .when(this.limited, e => e.child(div().px(12).py(4).text_size(11).text_color(C.dim).child("Showing the first 1,000 changed files")))
+        .child(div().flex_1().min_h(0).relative().font_family(settings().font_family ?? "JetBrains Mono").text_size(size)
+          .child(div().id("changes-diff-x").size_full().overflow_x_scrollbar()
+            .child(div().w_full().min_w(Math.max(300, this.longest * charWidth(size) + this.gutter(size) + 20)).h_full().child(v_virtual_list("changes-diff", this.rows.length, rowHeight(size), (i) => String(i),
+              (range) => this.rows.slice(range.start, range.end).map((row) => this.diffRow(row, size))).size_full())))
+          .child(Scrollbar.vertical("changes-diff").viewport_from_layout().absolute().inset_0())
+          .when(!this.open && this.files.length > 0, (e) => e.child(div().absolute().top(6).px(12).text_size(11).text_color(C.muted).child("Select a file to view its changes")))))
       .when(Boolean(this.note), (e) => e.child(div().px(10).pb(8).text_size(11).text_color(C.ledRed).child(this.note)))
-      .child(h_flex().flex_none().p(10).gap(8).bg(C.screen).border_t(1).border_color(C.line)
-        .child(div().id("commit-message").flex_1().min_w(0).h(32).px(10).flex().items_center().rounded(6).bg(C.screenDeep).border_1().border_color(this.typing ? C.cyan : C.line).cursor_text().on_mouse_down("left", (_e, cx) => cx.stop_propagation()).child(Input.new(this.input).h_full().text_size(12).text_color(C.cream)))
-        .child(div().id("commit").h(32).px(14).flex().items_center().rounded(6).bg(enabled ? C.lcd : C.panel).border_1().border_color(enabled ? C.lcd : C.line).text_color(enabled ? C.ink : C.dim).text_size(12).font_semibold().when(enabled, (e) => e.cursor_pointer().hover(s => s.bg(C.cyan).border_color(C.cyan))).on_click((_e, cx) => this.commit(cx)).child(this.busy ? "Committing…" : "Commit")));
+      .when(Boolean(this.root), el => el.child(h_flex().flex_none().p(10).gap(8).items_center().bg(C.screen).border_t(1).border_color(C.line)
+        .child(div().id("commit-message").flex_1().min_w(0).h(28).px(10).flex().items_center().rounded(4).bg(C.screenDeep).border_1().border_color(this.typing ? C.cyan : C.line).cursor_text().on_mouse_down("left", (_e, cx) => cx.stop_propagation()).child(Input.new(this.input).h_full().text_size(12).text_color(C.cream)))
+        .child(h_flex().id("commit").h(28).px(12).flex_none().items_center().justify_center().rounded(4)
+          .bg(enabled ? C.lcd : "#182c24").border_1().border_color(enabled ? "#9eb87e" : C.line)
+          .when(enabled, e => e.border_b(2))
+          .font_family(PX).text_size(11.5).line_height("12px").text_color(enabled ? C.ink : C.dim)
+          .when(enabled, (e) => e.cursor_pointer().hover(s => s.bg(C.cyan).border_color(C.cyan).text_color(C.ink)))
+          .on_click((_e, cx) => this.commit(cx)).child(this.busy ? "COMMITTING..." : "COMMIT"))));
   }
 }

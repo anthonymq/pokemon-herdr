@@ -14,6 +14,9 @@ const HOUSING = "#9c142b";
 const HOUSING_DARK = "#7a0e22";
 const EDGE = "#4d0815";
 const HOUSING_HI = "#e8475f";
+const KEY = "#252a30";
+const KEY_HOVER = "#333a43";
+const KEY_EDGE = "#14171b";
 const LCD = "#d6ecb6";
 const LCD_HI = "#e9f7d4";
 const LCD_STRIP = "#c0da9b";
@@ -477,7 +480,7 @@ export default class Agents extends View {
     };
     if (tier === "spine") {
       return h_flex().id("pokedex-collection-open").flex_1().min_w(0).h(22).px(5).gap(4).items_center().justify_center()
-        .rounded(4).bg(active ? SCREEN_PANEL : SCREEN_DEEP).border_1().border_color(active ? CYAN : EDGE).cursor_pointer()
+        .rounded(5).bg(active ? SCREEN_PANEL : SCREEN_DEEP).border_1().border_color(active ? CYAN : EDGE).cursor_pointer()
         .tooltip(`Caught ${count} / 151 \u00b7 ${active ? "Return to terminals" : "Open Kanto Pokedex"}`)
         .hover(el => el.border_color(CYAN))
         .on_click(toggleCollection)
@@ -502,7 +505,7 @@ export default class Agents extends View {
     }
     return v_flex().id("pokedex-collection-open").flex_none()
       .h(36).overflow_hidden()
-      .rounded(6).bg(active ? SCREEN_PANEL : SCREEN_DEEP).border_1().border_color(active ? CYAN : EDGE)
+      .rounded(5).bg(active ? SCREEN_PANEL : SCREEN_DEEP).border_1().border_color(active ? CYAN : EDGE)
       .border_b(2).shadow_sm().cursor_pointer()
       .tooltip(`Caught ${count} / 151 (${Math.round((count / 151) * 100)}%) \u00b7 ${active ? "Return to terminals" : "Open Kanto Pokedex"}`)
       .hover(el => el.bg(SCREEN_PANEL).border_color(CYAN))
@@ -974,20 +977,17 @@ export default class Agents extends View {
       .text_size(13)
       .child(
         h_flex()
-          .h(isSpine ? 28 : isSlim ? 28 : 30)
-          .pl(isSpine ? 6 : isSlim ? 8 : 12)
-          .pr(isSpine ? 6 : isSlim ? 8 : 10)
+          .h(28)
+          .px(isSpine ? 6 : 10)
           .flex_none()
           .items_center()
           .justify_between()
-          .bg(HOUSING)
-          .border_b(1)
-          .border_color(EDGE + "aa")
           .text_color(CREAM)
           .gap(isSpine ? 4 : 6)
           .when(!isSpine, (el) => el.child(h_flex().min_w(0).gap(6).items_center()
-            .child(div().size(isSlim ? 8 : 10).rounded(5).border_1().border_color(CREAM).bg(CYAN).flex_none())
-            .child(div().truncate().font_family(PX).text_size(isSlim ? 13 : 14).line_height("14px")
+            .child(div().size(10).rounded(5).bg(EDGE).p(2).flex_none()
+              .child(div().size_full().rounded(3).bg(CYAN)))
+            .child(div().truncate().font_family(PX).text_size(13).line_height("13px").text_color(CREAM)
               .child(tier === "full" && w >= 256 ? "POK\u00c9MON / AGENTS" : "AGENTS"))))
           .child(
             div()
@@ -997,19 +997,21 @@ export default class Agents extends View {
               .flex()
               .items_center()
               .justify_center()
-              .rounded(4)
-              .bg(HOUSING_DARK)
+              .rounded(5)
+              .bg(KEY)
               .border_1()
-              .border_color(EDGE)
+              .border_color(KEY_EDGE)
+              .border_b(2)
+              .text_color(CREAM)
               .cursor_pointer()
-              .hover((s) => s.bg(HOUSING_HI).border_color(CREAM))
+              .hover((s) => s.bg(KEY_HOVER).border_color(CYAN))
               .on_click(() => openOverlay({ mod: "pokedex-agents", kind: "popup", width: 210, height: 224, props: { sortMenu: true } }))
               .tooltip(`Sort agents: ${sort.label}`)
               .child(svg(`mods/workspace-chrome/${sort.icon}.svg`).size(12)),
           )
           .when(isSpine, el => el.child(this.collectionButton(w, tier))),
       )
-      .when(!isSpine, el => el.child(div().mx(isSlim ? 8 : 10).mt(isSlim ? 6 : 7).child(this.collectionButton(w, tier))))
+      .when(!isSpine, el => el.child(div().mx(isSlim ? 8 : 10).mt(isSlim ? 5 : 6).child(this.collectionButton(w, tier))))
       .when(list.length === 0 && !isSpine, (el) =>
         el.child(v_flex().mx(isSlim ? 8 : 10).mt(8).p(isSlim ? 8 : 10).gap(4).flex_none().bg(LCD).border(1.5).border_color(EDGE).rounded(6).shadow_sm()
           .child(div().font_family(PX).text_size(14).line_height("15px").text_color(SCREEN).child("NO SIGNAL"))
@@ -1032,10 +1034,11 @@ export default class Agents extends View {
                 .flex()
                 .items_center()
                 .justify_center()
-                .rounded(4)
-                .bg(HOUSING_DARK)
+                .rounded(5)
+                .bg(KEY)
                 .border_1()
-                .border_color(EDGE)
+                .border_color(KEY_EDGE)
+                .border_b(2)
                 .font_family(PX)
                 .text_size(13)
                 .line_height("14px")

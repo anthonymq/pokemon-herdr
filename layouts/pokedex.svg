@@ -16,8 +16,8 @@
   <rect x="172" y="0" width="12" height="400" fill="#a81730" stroke="#4d0815" stroke-width="1"/>
   <rect x="174" y="0" width="2" height="400" fill="#e8475f" opacity="0.7"/>
   <rect x="180" y="0" width="3" height="400" fill="#7a0e22"/>
-  <rect x="172" y="26" width="12" height="10" fill="#7a0e22" stroke="#4d0815" stroke-width="1"/>
-  <rect x="172" y="364" width="12" height="10" fill="#7a0e22" stroke="#4d0815" stroke-width="1"/>
+  <rect x="172" y="34" width="12" height="14" fill="#7a0e22" stroke="#4d0815" stroke-width="1"/>
+  <rect x="172" y="342" width="12" height="14" fill="#7a0e22" stroke="#4d0815" stroke-width="1"/>
   <!-- Gen 1 stepped visor seam -->
   <path d="M0 58 L64 58 L82 48 L172 48" fill="none" stroke="#4d0815" stroke-width="3"/>
   <path d="M0 60 L65 60 L83 50 L172 50" fill="none" stroke="#e8475f" stroke-width="1.2"/>
@@ -58,26 +58,31 @@
   </g>
   <rect x="10" y="232" width="46" height="3" fill="#2cc8ff"/>
   <rect x="10" y="278" width="46" height="12" fill="#173026"/>
-  <!-- Footer cartridge & charcoal settings key -->
-  <rect x="0" y="362" width="172" height="38" fill="#7a0e22"/>
-  <rect x="10" y="370" width="104" height="22" rx="4" fill="#d6ecb6" stroke="#4d0815" stroke-width="1.2"/>
-  <rect x="120" y="370" width="42" height="22" rx="4" fill="#252a30" stroke="#14171b" stroke-width="1.2"/>
+  <!-- Unified 44px bottom chassis rail (left footer + right status) -->
+  <rect x="0" y="356" width="172" height="44" fill="#7a0e22"/>
+  <rect x="0" y="356" width="172" height="2" fill="#4d0815"/>
+  <rect x="0" y="358" width="172" height="1" fill="#c41e3a" opacity="0.35"/>
+  <rect x="10" y="364" width="104" height="28" rx="5" fill="#d6ecb6" stroke="#4d0815" stroke-width="1.2"/>
+  <rect x="120" y="364" width="42" height="28" rx="5" fill="#252a30" stroke="#14171b" stroke-width="1.2"/>
   <!-- Right Flap Top Tab Deck -->
   <rect x="184" y="0" width="456" height="34" fill="#b81933"/>
-  <rect x="194" y="7" width="90" height="22" rx="4" fill="#f8f2e4"/>
-  <rect x="194" y="7" width="90" height="2.5" fill="#2cc8ff"/>
-  <rect x="290" y="7" width="60" height="22" rx="4" fill="#7a0e22"/>
-  <rect x="524" y="7" width="44" height="22" rx="4" fill="#252a30"/>
-  <rect x="574" y="7" width="52" height="22" rx="4" fill="#252a30"/>
+  <rect x="194" y="5" width="90" height="24" rx="5" fill="#f8f2e4"/>
+  <rect x="194" y="5" width="90" height="2.5" fill="#2cc8ff"/>
+  <rect x="290" y="5" width="60" height="24" rx="5" fill="#7a0e22"/>
+  <rect x="524" y="5" width="44" height="24" rx="5" fill="#252a30"/>
+  <rect x="574" y="5" width="52" height="24" rx="5" fill="#252a30"/>
   <!-- Recessed Physical Screen Housing -->
-  <rect x="194" y="40" width="434" height="328" rx="10" fill="#13221b" stroke="#4d0815" stroke-width="2"/>
-  <rect x="199" y="45" width="424" height="318" rx="6" fill="#0c1713" stroke="#2d5142" stroke-width="1.2"/>
+  <rect x="194" y="40" width="434" height="308" rx="10" fill="#13221b" stroke="#4d0815" stroke-width="2"/>
+  <rect x="199" y="45" width="424" height="298" rx="6" fill="#0c1713" stroke="#2d5142" stroke-width="1.2"/>
   <rect x="200" y="46" width="422" height="24" rx="5" fill="#14251e"/>
   <rect x="214" y="52" width="38" height="12" rx="3" fill="#d6ecb6"/>
   <rect x="576" y="52" width="36" height="12" rx="3" fill="#0c2b36" stroke="#2cc8ff" stroke-width="1"/>
-  <!-- Bottom Crimson Hardware Control Deck -->
-  <rect x="184" y="374" width="456" height="26" fill="#98132a"/>
-  <rect x="194" y="379" width="84" height="15" rx="3" fill="#0e1a15" stroke="#4d0815" stroke-width="1"/>
-  <rect x="518" y="379" width="90" height="15" rx="3" fill="#0e1a15" stroke="#4d0815" stroke-width="1"/>
-  <circle cx="622" cy="386.5" r="4" fill="#ffc845" stroke="#4d0815" stroke-width="1"/>
+  <!-- Right Flap 44px Unified Bottom Rail -->
+  <rect x="184" y="356" width="456" height="44" fill="#7a0e22"/>
+  <rect x="184" y="356" width="456" height="2" fill="#4d0815"/>
+  <rect x="184" y="358" width="456" height="1" fill="#c41e3a" opacity="0.35"/>
+  <rect x="194" y="364" width="110" height="28" rx="5" fill="#0e1a15" stroke="#4d0815" stroke-width="1"/>
+  <rect x="444" y="364" width="84" height="28" rx="5" fill="#4d0815"/>
+  <rect x="534" y="364" width="76" height="28" rx="5" fill="#4d0815"/>
+  <circle cx="622" cy="378" r="4" fill="#ffc845" stroke="#4d0815" stroke-width="1"/>
 </svg>

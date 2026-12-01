@@ -140,14 +140,16 @@ export default class PokedexAlerts extends View {
   }
 
   button(id, label, onClick, primary = false) {
-    return div().id(id).px(6).h(20).flex().items_center().flex_none().rounded(3)
-      .border_1().border_color(primary ? C.lcd : C.keyEdge)
-      .bg(primary ? C.lcd : C.key).text_size(10.5).font_semibold()
+    return h_flex().id(id).h(20).px(6).flex_none().items_center().justify_center().rounded(3)
+      .border_1().border_color(primary ? "#9eb87e" : C.line)
+      .when(primary, el => el.border_b(1.5))
+      .bg(primary ? C.lcd : "#182c24")
+      .font_family(PIXEL).text_size(9.5).line_height("10px")
       .text_color(primary ? C.ink : C.cream).cursor_pointer()
-      .hover(s => s.bg(primary ? C.cyan : C.keyHi).border_color(C.cyan).text_color(primary ? C.ink : "#ffffff"))
+      .hover(s => s.bg(primary ? C.cyan : "#223d32").border_color(C.cyan).text_color(primary ? C.ink : C.cream))
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
       .on_click((_e, cx) => { cx.stop_propagation(); onClick(); })
-      .child(label);
+      .child(label.toUpperCase());
   }
 
   // Frameless Wild Encounter Radar item inside Herdr's floating frame
@@ -185,11 +187,11 @@ export default class PokedexAlerts extends View {
             .children([1, 2, 3].map(n => div().w(8).h(3).rounded(1.5)
               .bg((lead.weak ?? 0) >= n ? C.gold : C.line))))))
       .child(h_flex().id("hud-wild-catch").h(24).px(8).gap(4).flex_none().items_center().rounded(4)
-        .bg(C.lcd).border_1().border_color(C.crimsonDeep).border_b(1.5)
-        .font_family(PIXEL).text_size(11.5).line_height("12px").text_color(C.ink)
-        .hover(s => s.bg(C.cyan).border_color(C.cyan))
+        .bg(C.lcd).border_1().border_color("#9eb87e").border_b(2)
+        .font_family(PIXEL).text_size(11).line_height("11px").text_color(C.ink)
+        .hover(s => s.bg(C.cyan).border_color(C.cyan).text_color(C.ink))
         .child(image(`${ART}/pokeball.svg`).size(11).flex_none())
-        .child("Catch"));
+        .child("CATCH"));
   }
 
   // Frameless Agent Signal item for blocked/done agents inside Herdr's floating frame

@@ -200,22 +200,23 @@ export default class PokedexCollection extends View {
   }
 
   segment(id, label, active, onClick) {
-    return div().id(id).h_full().px(10).flex_none().flex().items_center().rounded(4)
-      .bg(active ? C.lcd : C.screen).text_color(active ? C.ink : C.muted).text_size(11.5).font_semibold()
+    return div().id(id).h_full().px(9).flex_none().flex().items_center().rounded(4)
+      .bg(active ? C.lcd : C.screen).text_color(active ? C.ink : C.muted)
+      .font_family(PIXEL).text_size(11).line_height("11px")
       .cursor_pointer().when(!active, el => el.hover(el => el.bg(C.raised).text_color(C.cream))).on_click(onClick).child(label);
   }
 
-  button(id, label, tip, onClick) {
-    return div().id(id).h(28).px(11).flex_none().flex().items_center().rounded(5)
-      .bg(C.lcd).border_1().border_color(C.lcdShade).border_b(2).text_color(C.ink)
-      .text_size(11.5).font_semibold().cursor_pointer().when(Boolean(tip), el => el.tooltip(tip))
-      .hover(el => el.bg(C.cyan).border_color(C.cyan)).on_click(onClick).child(label);
+  button(id, label, tip, onClick, { h = 30, px = 11, textSize = 11.5 } = {}) {
+    return div().id(id).h(h).px(px).flex_none().flex().items_center().rounded(4)
+      .bg(C.lcd).border_1().border_color("#9eb87e").border_b(2).text_color(C.ink)
+      .font_family(PIXEL).text_size(textSize).line_height(`${textSize}px`).cursor_pointer().when(Boolean(tip), el => el.tooltip(tip))
+      .hover(el => el.bg(C.cyan).border_color(C.cyan).text_color(C.ink)).on_click(onClick).child(label);
   }
 
   navKey(id, label, onClick, disabled = false) {
-    return div().id(id).flex_1().h(28).flex().items_center().justify_center().rounded(5)
+    return div().id(id).flex_1().h(28).flex().items_center().justify_center().rounded(4)
       .bg(disabled ? C.screen : C.panel).border_1().border_color(disabled ? C.lineSoft : C.line)
-      .text_size(11).font_semibold()
+      .font_family(PIXEL).text_size(11).line_height("11px")
       .text_color(disabled ? C.dim : C.cream)
       .when(!disabled, el => el.cursor_pointer().hover(s => s.bg(C.raised).border_color(C.cyan)).on_click(onClick))
       .child(label);
@@ -424,9 +425,9 @@ export default class PokedexCollection extends View {
             .child(div().flex_1().min_w(0).truncate().font_family(PIXEL).text_size(10).text_color(C.cream).child(scannerSignal)))))
         // Picker primary CTA
         .when(Boolean(this.project) && isCaught && !isMascot, el => el.child(
-          this.button("inspect-choose-mascot", `Set ${nameOf(id)} as Mascot`, null, (_e, cx) => this.choose(id, cx)).w_full().justify_center()))
+          this.button("inspect-choose-mascot", `SET ${nameOf(id).toUpperCase()} AS MASCOT`, null, (_e, cx) => this.choose(id, cx)).w_full().justify_center()))
         .when(this.partyMode && isCaught, el => el.child(
-          this.button("inspect-toggle-party", inParty >= 0 ? `Remove ${nameOf(id)} from Party` : `Add ${nameOf(id)} to Party`, null,
+          this.button("inspect-toggle-party", inParty >= 0 ? `REMOVE ${nameOf(id).toUpperCase()} FROM PARTY` : `ADD ${nameOf(id).toUpperCase()} TO PARTY`, null,
             (_e, cx) => { this.toggleParty(id, cx); cx.notify(); }).w_full().justify_center())))
       // 3. Integrated Screen Prev / Next Controls
       .child(h_flex().flex_none().gap(8).items_center().pt(2)
@@ -524,36 +525,37 @@ export default class PokedexCollection extends View {
       // 1. Native Silph OS Visor Header (integrated inside the Pokedex screen)
       .child(v_flex().flex_none().bg(C.header)
         .child(div().h(2).w_full().bg(C.cyan))
-        .child(h_flex().h(44).px(14).gap(10).items_center()
-          .child(div().size(28).flex_none().rounded(6).bg(C.surface).border_1().border_color(C.line)
+        .child(h_flex().h(40).px(14).gap(8).items_center()
+          .child(div().size(26).flex_none().rounded(5).bg(C.surface).border_1().border_color(C.line)
             .flex().items_center().justify_center()
-            .child(image(`${ART}/pokeball.svg`).size(17).flex_none()))
+            .child(image(`${ART}/pokeball.svg`).size(16).flex_none()))
           .child(v_flex().flex_1().min_w(0).gap(1)
-            .child(div().truncate().font_family(PIXEL).text_size(19).line_height("19px").text_color(C.cream)
+            .child(div().truncate().font_family(PIXEL).text_size(18).line_height("18px").text_color(C.cream)
               .child(this.project ? `CHOOSE MASCOT / ${String(this.label).toUpperCase()}` : this.partyMode ? "CHOOSE YOUR PARTY" : "KANTO POKEDEX"))
             .child(div().text_size(9.5).font_semibold().text_color(C.muted)
               .child("SILPH OS ENCYCLOPEDIA / GEN I #001\u2013151")))
-          .child(h_flex().flex_none().h(26).px(9).gap(6).items_center().rounded(5).bg(C.surface).border_1().border_color(C.line)
+          .child(h_flex().flex_none().h(26).px(9).gap(6).items_center().rounded(4).bg(C.surface).border_1().border_color(C.line)
             .child(div().size(6).rounded(3).bg(caught.length === 151 ? C.gold : C.cyan).flex_none())
-            .child(div().font_family(PIXEL).text_size(12.5).text_color(C.cream).child(`${caught.length} / 151`))
+            .child(div().font_family(PIXEL).text_size(12).text_color(C.cream).child(`${caught.length} / 151`))
             .child(div().text_size(10.5).font_semibold().text_color(C.lcd).child(`${pct}%`)))
-          .when(embedded, el => el.child(div().id("collection-back").h(24).px(8).flex_none().flex().items_center().rounded(4)
-            .bg(C.panel).border_1().border_color(C.line).text_size(10.5).font_semibold().text_color(C.cream)
-            .cursor_pointer().tooltip(this.returnTo === "trainer-screen" ? "Return to Trainer License (Esc)" : "Return to terminals (Esc)")
+          .when(!this.picking && Boolean(this.message), el => el.child(div().flex_none().text_size(11).text_color(C.muted).child(this.message)))
+          .when(!this.picking, el => el.child(this.button("collection-share", "SHARE ON X", "Post your progress on X (Ctrl-S)",
+            (_e, cx) => { this.share(cx); cx.notify(); }, { h: 26, px: 9, textSize: 11 })))
+          .when(embedded && this.returnTo === "trainer-screen", el => el.child(div().id("collection-back").h(26).px(9).flex_none().flex().items_center().rounded(4)
+            .bg(C.panel).border_1().border_color(C.line).font_family(PIXEL).text_size(11).line_height("11px").text_color(C.cream)
+            .cursor_pointer().tooltip("Return to Trainer License (Esc)")
             .hover(s => s.bg(C.raised).border_color(C.cyan))
             .on_click(() => this.closeScreen())
-            .child(this.returnTo === "trainer-screen" ? "\u2190 Trainer" : "\u2190 Terminals")))
-          .when(!this.picking && Boolean(this.message), el => el.child(div().flex_none().text_size(11).text_color(C.muted).child(this.message)))
-          .when(!this.picking, el => el.child(this.button("collection-share", "Share on X", "Post your progress on X (Ctrl-S)",
-            (_e, cx) => { this.share(cx); cx.notify(); })))
-          .when(Boolean(props()?.overlay) || embedded, el => el.child(div().id("collection-close").size(28)
-            .flex_none().flex().items_center().justify_center().rounded(5)
+            .child("\u2190 TRAINER")))
+          .when((Boolean(props()?.overlay) || embedded) && !(embedded && this.returnTo === "trainer-screen"), el => el.child(div().id("collection-close").size(26)
+            .flex_none().flex().items_center().justify_center().rounded(4)
             .bg(C.panel).border_1().border_color(C.line).cursor_pointer()
+            .tooltip("Return to terminals (Esc)")
             .hover(el => el.bg(C.crimson).border_color(C.crimsonHi))
             .on_click(() => this.closeScreen())
             .child(svg("mods/pane/close.svg").size(12).text_color(C.cream)))))
         // Full-width subtle completion progress hairline
-        .child(div().h(3).w_full().flex_none().flex().items_center().bg(C.surface).border_b(1).border_color(C.lineSoft)
+        .child(div().h(2).w_full().flex_none().flex().items_center().bg(C.lineSoft)
           .child(div().h(2).bg(caught.length === 151 ? C.gold : C.cyan).w(`${Math.max(caught.length > 0 ? 2 : 0, (caught.length / 151) * 100)}%`))))
       // 2. Seamless Split-Screen Body (Left Specimen Display + Right 151 Catalog)
       .child(div().flex().flex_row().items_stretch().flex_1().w_full().min_h(0).min_w(0)
@@ -590,9 +592,9 @@ export default class PokedexCollection extends View {
                 .child(svg("mods/pane/close.svg").size(10)))))
             .when(!this.picking, el => el.child(h_flex().h_full().flex_none().p(3).gap(3).rounded(6)
               .bg(C.screen).border_1().border_color(C.line)
-              .child(this.segment("collection-all", "All 151", this.filterMode === "all", (_e, cx) => { this.filterMode = "all"; this.error = ""; this.syncPick(); cx.notify(); }))
-              .child(this.segment("collection-caught", `Caught (${caught.length})`, this.filterMode === "caught", (_e, cx) => { this.filterMode = "caught"; this.error = ""; this.syncPick(); cx.notify(); }))
-              .child(this.segment("collection-missing", "Missing", this.filterMode === "missing", (_e, cx) => { this.filterMode = "missing"; this.error = ""; this.syncPick(); cx.notify(); })))))
+              .child(this.segment("collection-all", "ALL 151", this.filterMode === "all", (_e, cx) => { this.filterMode = "all"; this.error = ""; this.syncPick(); cx.notify(); }))
+              .child(this.segment("collection-caught", `CAUGHT (${caught.length})`, this.filterMode === "caught", (_e, cx) => { this.filterMode = "caught"; this.error = ""; this.syncPick(); cx.notify(); }))
+              .child(this.segment("collection-missing", "MISSING", this.filterMode === "missing", (_e, cx) => { this.filterMode = "missing"; this.error = ""; this.syncPick(); cx.notify(); })))))
           // Priority Error Banner
           .when(Boolean(this.error), el => el.child(h_flex().flex_none().px(10).py(5).gap(8).items_center().rounded(5)
             .bg("#3d121d").border_1().border_color(C.ledRed).tooltip(this.error)
@@ -613,7 +615,7 @@ export default class PokedexCollection extends View {
               .child(div().text_size(12).text_color(C.muted)
                 .child(allCompleteMissing ? "All 151 Gen I species are registered in your Pokedex." : "Search by name, #001\u2013151, or type (e.g. fire, water, psychic)."))
               .when(!this.picking || Boolean(this.query.trim()), el => el.child(
-                this.button("collection-reset-filter", this.picking ? "Clear search" : "Show all 151", null,
+                this.button("collection-reset-filter", this.picking ? "CLEAR SEARCH" : "SHOW ALL 151", null,
                   (_event, cx) => {
                     this.query = "";
                     this.input.set_value("");
