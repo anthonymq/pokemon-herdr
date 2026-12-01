@@ -376,8 +376,10 @@ export default class PokedexConsole extends View {
 
   render() {
     const role = props()?.role ?? "brand";
-    const compact = this.width < 160;
-    return div().id("pokedex-console").size_full().min_w(0)
+    const root = layout();
+    const sidebarPx = findNode(root?.root ?? root, "sidebar")?.size?.px;
+    const compact = (sidebarPx !== undefined && sidebarPx < 160) || this.width < 160;
+    return div().id("pokedex-console").size_full().min_w(0).overflow_hidden()
       .font_family("Geist")
       .on_size_change((size, cx) => { this.width = size.width; cx.notify(); })
       .child(role === "hinge" ? this.hinge() : role === "status" ? this.status() : role === "footer" ? this.footer(compact) : this.brand(compact));
