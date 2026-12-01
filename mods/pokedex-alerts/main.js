@@ -10,7 +10,7 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { agents, focused, layout, nextCommand, notify, placement, run, shared } from "herdr";
+import { agents, focused, layout, nextCommand, notify, placement, run, shared, setShared } from "herdr";
 
 const C = {
   screenDeep: "#0e1a15",
@@ -85,9 +85,13 @@ function findNode(node, id) {
   return null;
 }
 
-function showWorkspaceScreen() {
+function activeScreen() {
   const root = layout();
-  if (findNode(root?.root ?? root, "screen")?.active !== "work-body") {
+  return findNode(root?.root ?? root, "screen")?.active ?? "work-body";
+}
+
+function showWorkspaceScreen() {
+  if (activeScreen() !== "work-body") {
     run("layout.select", { stack: "screen", child: "work-body" });
   }
 }
@@ -156,7 +160,11 @@ export default class PokedexAlerts extends View {
       .tooltip(`Wild ${name} waiting in the tall grass (${wild.length}/${WILD_MAX}) \u00b7 Click to encounter`)
       .hover(s => s.bg(C.panel))
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-      .on_click((_e, cx) => { cx.stop_propagation(); run("mod.open", { name: "pokedex-encounter" }); })
+      .on_click((_e, cx) => {
+        cx.stop_propagation();
+        setShared("pokedex.encounter.req", { seq: Date.now() });
+        run("layout.select", { stack: "screen", child: "encounter-screen" });
+      })
       .child(div().w(3).h(32).flex_none().rounded(1.5).bg(C.gold))
       .child(div().relative().size(38).flex_none().rounded(19).bg(C.lcd).border(1.5).border_color(C.crimson)
         .overflow_hidden().flex().items_center().justify_center()
@@ -246,10 +254,12 @@ export default class PokedexAlerts extends View {
     if (wildSig && wildSig !== this.lastWildSig) this.tucked = false;
     this.lastWildSig = wildSig;
 
-    // 100% invisible when nothing needs attention and no wild Pokemon wait — zero clutter on the terminal!
-    if (!list.length && !wild.length) return div();
+    const shownWild = activeScreen() === "encounter-screen" ? [] : wild;
 
-    if (this.tucked) return this.tuckedPill(list, wild);
+    // 100% invisible when nothing needs attention and no wild Pokemon wait — zero clutter on the terminal!
+    if (!list.length && !shownWild.length) return div();
+
+    if (this.tucked) return this.tuckedPill(list, shownWild);
 
     const vertical = Boolean(placement()?.vertical);
     const wrap = vertical ? v_flex : h_flex;
@@ -258,7 +268,7 @@ export default class PokedexAlerts extends View {
 
     const sep = () => vertical ? div().h(1).w_full().bg(C.line) : div().w(1).h(32).bg(C.line);
     const items = [];
-    if (wild.length > 0) items.push(this.wildCard(wild));
+    if (shownWild.length > 0) items.push(this.wildCard(shownWild));
     for (const a of shownAgents) {
       if (items.length > 0) items.push(sep());
       items.push(this.agentCard(a));

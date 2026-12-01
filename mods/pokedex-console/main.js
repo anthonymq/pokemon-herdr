@@ -95,6 +95,7 @@ export default class PokedexConsole extends View {
   grassAndOptions(t) {
     const waiting = game().wild.filter((e) => Date.now() - e.at <= ENCOUNTER_MS).length;
     const o = options();
+    const encActive = activeScreen() === "encounter-screen";
     const microSwitch = (id, tip, onClick, bg, pipColor, label, labelColor, value, valueColor) => h_flex()
       .id(id).flex_none().h(19).px(6).gap(5).items_center().rounded(2.5)
       .bg(bg).cursor_pointer().tooltip(tip)
@@ -106,10 +107,14 @@ export default class PokedexConsole extends View {
 
     return h_flex().flex_none().gap(6).items_center()
       .when(waiting > 0, el => el.child(h_flex().id("status-grass").flex_none().h(22).px(7).gap(5).items_center().rounded(3)
-        .bg(C.lcd).border_1().border_color(C.crimsonDeep).border_b(1.5)
-        .cursor_pointer().tooltip("Wild Pokemon waiting: open the encounter")
+        .bg(encActive ? C.lcdHi : C.lcd).border_1().border_color(encActive ? C.lensCore : C.crimsonDeep).border_b(1.5)
+        .cursor_pointer().tooltip(encActive ? "Return to terminals" : "Wild Pokemon waiting: open the encounter")
         .hover(s => s.bg(C.lcdHi).border_color(C.lensCore))
-        .on_click(() => run("mod.open", { name: "pokedex-encounter" }))
+        .on_click(() => {
+          if (encActive) showWorkspaceScreen();
+          else { setShared("pokedex.encounter.req", { seq: Date.now() }); run("layout.select", { stack: "screen", child: "encounter-screen" }); }
+        })
+        .when(encActive, el => el.child(div().size(5).rounded(3).bg(C.lensCore).flex_none()))
         .child(image(`${ART}/pokeball.svg`).size(11).flex_none().loop("opacity", { from: 0.65, to: 1, period: 900 }))
         .child(div().font_family(PIXEL).text_size(11.5).line_height("12px").text_color(C.ink).child(`GRASS ${waiting}/${WILD_MAX}`))))
       .child(h_flex().flex_none().h(22).p(1.5).gap(1.5).items_center().rounded(4).bg(C.crimsonDeep)

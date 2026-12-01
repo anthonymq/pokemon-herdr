@@ -5,7 +5,7 @@
 
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { props, closeOverlay, openOverlay, run, playSound } from "herdr";
+import { props, closeOverlay, openOverlay, run, playSound, setShared } from "herdr";
 
 const STRIPE = { error: "#ff4757", warning: "#ffc845", success: "#4ce68a", info: "#2cc8ff" };
 const SPRITE = /^mods\/pokedex-agents\/pokemon\/\d+\.png$/;
@@ -58,7 +58,12 @@ export default class PokedexToast extends View {
   }
 
   open(p) {
-    if (p.action?.name) run(p.action.name, p.action.args ?? {});
+    if (isEncounter(p) || p.action?.args?.name === "pokedex-encounter") {
+      setShared("pokedex.encounter.req", { seq: Date.now() });
+      run("layout.select", { stack: "screen", child: "encounter-screen" });
+    } else if (p.action?.name) {
+      run(p.action.name, p.action.args ?? {});
+    }
     closeOverlay(p.overlay);
   }
 

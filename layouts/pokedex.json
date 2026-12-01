@@ -188,6 +188,11 @@
                           "id": "collection-screen",
                           "type": "block",
                           "content": { "mod": "pokedex-collection", "props": { "embedded": true } }
+                        },
+                        {
+                          "id": "encounter-screen",
+                          "type": "block",
+                          "content": { "mod": "pokedex-encounter", "props": { "embedded": true } }
                         }
                       ]
                     }
