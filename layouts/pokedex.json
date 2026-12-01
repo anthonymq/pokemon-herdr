@@ -7,9 +7,20 @@
   "toast": "pokedex-toast",
   "background": "#b81933",
   "colors": {
-    "canvas": "#0f1c17",
+    "canvas": "#0c1713",
     "chrome": "#b81933",
+    "surface": "#13221c",
+    "popover": "#0e1a15",
+    "raised": "#1c3329",
+    "hover": "#223d32",
+    "selected": "#1e3a2f",
+    "border": "#2b4d3e",
+    "input": "#0e1a15",
+    "foreground": "#f8f2e4",
+    "muted": "#9bb5a5",
+    "dim": "#658072",
     "accent": "#2cc8ff",
+    "accent_foreground": "#0c1713",
     "working": "#2cc8ff",
     "blocked": "#ffc845",
     "done": "#4ce68a",
@@ -91,17 +102,17 @@
               "type": "column",
               "resizable": false,
               "padding": [8, 10],
-              "background": { "gradient": ["#a6152e", "#871024"], "angle": 180 },
+              "background": { "gradient": ["#a81630", "#820f23"], "angle": 180 },
               "children": [
                 {
                   "id": "work-screen-frame",
                   "type": "column",
                   "resizable": false,
-                  "padding": 3,
-                  "radius": 10,
-                  "background": "#16261f",
+                  "padding": 4,
+                  "radius": 11,
+                  "background": "#13221b",
                   "border": { "width": 2, "color": "#4d0815" },
-                  "shadow": "md",
+                  "shadow": "lg",
                   "children": [
                     {
                       "id": "screen",
@@ -109,7 +120,7 @@
                       "active": "work-body",
                       "radius": 7,
                       "background": "#0c1713",
-                      "border": { "width": 1, "color": "#284438" },
+                      "border": { "width": 1, "color": "#2d5142" },
                       "floating": [
                         { "id": "alerts", "content": { "mod": "pokedex-alerts" }, "edge": "bottom", "align": "end" }
                       ],
@@ -141,7 +152,7 @@
                                     "tab": "active",
                                     "pane": {
                                       "gap": 0,
-                                      "radius": 0,
+                                      "radius": 2,
                                       "background": "background",
                                       "border": { "width": 1, "color": "#1e362c" },
                                       "focus": { "width": 2, "color": "#2cc8ff" },

@@ -155,7 +155,7 @@ export default class PokedexAlerts extends View {
     const lead = wild[0];
     const name = speciesName(lead.id);
     const extra = wild.length - 1;
-    return h_flex().id("hud-wild").h(44).px(4).gap(9).items_center().flex_none()
+    return h_flex().id("hud-wild").h(44).px(5).gap(9).items_center().flex_none()
       .rounded(5).cursor_pointer()
       .tooltip(`Wild ${name} waiting in the tall grass (${wild.length}/${WILD_MAX}) \u00b7 Click to encounter`)
       .hover(s => s.bg(C.panel))
@@ -166,7 +166,7 @@ export default class PokedexAlerts extends View {
         run("layout.select", { stack: "screen", child: "encounter-screen" });
       })
       .child(div().w(3).h(32).flex_none().rounded(1.5).bg(C.gold))
-      .child(div().relative().size(38).flex_none().rounded(19).bg(C.lcd).border(1.5).border_color(C.crimson)
+      .child(div().relative().size(38).flex_none().rounded(19).bg(C.lcd).border(1.5).border_color(C.gold)
         .overflow_hidden().flex().items_center().justify_center()
         .child(image(`${ART}/pokeball-watermark.svg`).absolute().size(32).opacity(0.85))
         .child(image(`mods/pokedex-agents/pokemon/${(shared("pokedex.game")?.shiny ?? []).includes(lead.id) ? "shiny/" : ""}${lead.id}.png`).size(36).flex_none()
@@ -177,7 +177,7 @@ export default class PokedexAlerts extends View {
             .font_family(PIXEL).text_size(10).text_color(C.cream).child("!")
             .loop("opacity", { from: 0.4, to: 1, period: 900 }))
           .child(div().font_family(PIXEL).text_size(13.5).line_height("14px").text_color(C.cream).child(`WILD ${name.toUpperCase()}`))
-          .when(extra > 0, el => el.child(div().px(4).py(0.5).rounded(3).bg(C.panel).border_1().border_color(C.line)
+          .when(extra > 0, el => el.child(div().px(4).py(0.5).rounded(3).bg(C.panel).border_1().border_color(C.gold + "66")
             .font_family(PIXEL).text_size(9.5).text_color(C.gold).child(`+${extra}`))))
         .child(h_flex().gap(6).items_center()
           .child(div().text_size(10).text_color(C.muted).child(`Tall grass ${wild.length}/${WILD_MAX}`))
@@ -187,7 +187,7 @@ export default class PokedexAlerts extends View {
       .child(h_flex().id("hud-wild-catch").h(24).px(8).gap(4).flex_none().items_center().rounded(4)
         .bg(C.lcd).border_1().border_color(C.crimsonDeep).border_b(1.5)
         .font_family(PIXEL).text_size(11.5).line_height("12px").text_color(C.ink)
-        .hover(s => s.bg(C.cyan))
+        .hover(s => s.bg(C.cyan).border_color(C.cyan))
         .child(image(`${ART}/pokeball.svg`).size(11).flex_none())
         .child("Catch"));
   }
@@ -198,9 +198,9 @@ export default class PokedexAlerts extends View {
     const accent = blocked ? C.ledRed : C.ledGreen;
     const pet = mascotOf(a.space_name);
     const pic = this.icon(a.program);
-    return h_flex().id(`al-${a.address}`).h(48).px(4).gap(8).items_center().flex_none()
+    return h_flex().id(`al-${a.address}`).h(48).px(5).gap(8).items_center().flex_none()
       .child(div().w(3).h(36).flex_none().rounded(1.5).bg(accent))
-      .child(div().relative().size(34).flex_none().rounded(5).bg(C.panel).border_1().border_color(C.line)
+      .child(div().relative().size(34).flex_none().rounded(5).bg(C.panel).border_1().border_color(blocked ? C.ledRed + "88" : C.line)
         .flex().items_center().justify_center().overflow_hidden()
         .when(Boolean(pet), el => el.child(image(`mods/pokedex-agents/pokemon/${(shared("pokedex.game")?.shiny ?? []).includes(pet) ? "shiny/" : ""}${pet}.png`).size(38).flex_none()))
         .when(!pet && Boolean(pic), el => el.child(pic))
@@ -211,6 +211,7 @@ export default class PokedexAlerts extends View {
           .child(div().truncate().font_family(PIXEL).text_size(12.5).line_height("13px").text_color(C.cream)
             .child((a.program?.name ?? a.app ?? "agent").toUpperCase()))
           .child(div().px(4).py(0.5).rounded(2.5).bg(blocked ? "#3d121d" : "#123322")
+            .border_1().border_color(blocked ? C.ledRed + "88" : C.ledGreen + "66")
             .text_size(9).font_semibold().text_color(blocked ? C.ledAmber : C.ledGreen)
             .child(blocked ? "NEEDS YOU" : "DONE")))
         .child(div().truncate().text_size(10).text_color(C.muted).child(`${a.space_name} / ${a.tab_name}`))
@@ -247,6 +248,10 @@ export default class PokedexAlerts extends View {
   }
 
   render() {
+    // Hide Field HUD when an embedded Silph OS screen (Trainer, Collection, Encounter) is open
+    // so it never overlaps those screens; the bottom hardware deck remains visible at all times.
+    if (activeScreen() !== "work-body") return div();
+
     const list = needy();
     const wild = wildQueue();
     // Auto-untuck whenever a brand new wild Pokemon arrives
@@ -254,12 +259,10 @@ export default class PokedexAlerts extends View {
     if (wildSig && wildSig !== this.lastWildSig) this.tucked = false;
     this.lastWildSig = wildSig;
 
-    const shownWild = activeScreen() === "encounter-screen" ? [] : wild;
-
     // 100% invisible when nothing needs attention and no wild Pokemon wait — zero clutter on the terminal!
-    if (!list.length && !shownWild.length) return div();
+    if (!list.length && !wild.length) return div();
 
-    if (this.tucked) return this.tuckedPill(list, shownWild);
+    if (this.tucked) return this.tuckedPill(list, wild);
 
     const vertical = Boolean(placement()?.vertical);
     const wrap = vertical ? v_flex : h_flex;
@@ -268,7 +271,7 @@ export default class PokedexAlerts extends View {
 
     const sep = () => vertical ? div().h(1).w_full().bg(C.line) : div().w(1).h(32).bg(C.line);
     const items = [];
-    if (shownWild.length > 0) items.push(this.wildCard(shownWild));
+    if (wild.length > 0) items.push(this.wildCard(wild));
     for (const a of shownAgents) {
       if (items.length > 0) items.push(sep());
       items.push(this.agentCard(a));
