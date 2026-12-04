@@ -14,8 +14,10 @@ export const OMO = "pokedex.omo";
 // A finished child stays in the deck this long, so its result can still be read.
 export const GRACE_MS = 10 * 60000;
 const DONE = new Set(["completed", "failed", "cancelled", "lost", "killed"]);
-// Records of children finished long ago are re-read this rarely (a task_send can revive one).
-const OLD_EVERY_MS = 60000;
+// Records of children finished long ago are re-read this rarely (a task_send can revive one), and
+// not at all once they are a day old: OmO never prunes its stores, so they only grow.
+const OLD_EVERY_MS = 10 * 60000;
+const FORGET_MS = 24 * 3600000;
 const PID_EVERY_MS = 30000;
 
 // Each sub-agent appears as the Gen 1 Pokemon of its role: category or subagent type.
@@ -92,6 +94,14 @@ export class OmoParty {
   constructor() {
     this.records = new Map(); // record path -> { entry, readAt }
     this.pids = new Map(); // agent address -> { pid, readAt }
+    this.spawns = new Map(); // session-spawns file -> { hostPid, sessionId }, written once per session
+    this.logged = new Set(); // problems already logged once
+  }
+
+  logOnce(key, message) {
+    if (this.logged.has(key)) return;
+    this.logged.add(key);
+    console.log(`pokedex-agents: ${message}`);
   }
 
   // The stores OmO knows, [] when it has none, or null when the index can't be read right now.
@@ -120,15 +130,17 @@ export class OmoParty {
         const path = `${store}/tasks/${name}`;
         seen.add(path);
         const known = this.records.get(path);
-        const stale = known && known.entry.done && now - (known.entry.endedAt ?? 0) > GRACE_MS;
-        if (stale && now - known.readAt < OLD_EVERY_MS) continue;
+        if (known?.old && (now - known.endedAt > FORGET_MS || now - known.readAt < OLD_EVERY_MS)) continue;
         const rec = parse(await readTextFile(path).catch(() => null));
-        if (rec?.task_id) this.records.set(path, { entry: entry(rec, await transcriptOf(rec, store)), readAt: now });
+        if (!rec?.task_id) continue;
+        const endedAt = at(rec.terminal_at) ?? 0;
+        // A child out of its grace period keeps only what decides when to look at it again.
+        if (DONE.has(rec.status) && now - endedAt > GRACE_MS) this.records.set(path, { old: true, endedAt, readAt: now });
+        else this.records.set(path, { entry: entry(rec, await transcriptOf(rec, store)), readAt: now });
       }
     }
     for (const path of this.records.keys()) if (!seen.has(path)) this.records.delete(path);
-    return [...this.records.values()].map((r) => r.entry)
-      .filter((e) => !e.done || now - (e.endedAt ?? 0) <= GRACE_MS);
+    return [...this.records.values()].filter((r) => r.entry).map((r) => r.entry);
   }
 
   // The OmO sessions each OmO agent's process has run: address -> Set of session ids.
@@ -141,20 +153,30 @@ export class OmoParty {
       try {
         const r = await hc(["get", a.address, "--json"]);
         if (r.code === 0) pid = parse(r.stdout)?.foreground?.pid ?? null;
-      } catch {}
+        else this.logOnce(`hc:${a.address}`, `hc get ${a.address} failed: ${r.stderr.trim() || `exit ${r.code}`}`);
+      } catch (error) {
+        this.logOnce(`hc:${a.address}`, `hc get ${a.address} failed: ${error}`);
+      }
       this.pids.set(a.address, { pid, readAt: now });
     }
     for (const address of this.pids.keys()) if (!omo.some((a) => a.address === address)) this.pids.delete(address);
-    const byPid = new Map();
+    const dir = `${agentDir()}/session-spawns`;
     try {
-      const dir = `${agentDir()}/session-spawns`;
-      for (const name of await readdir(dir)) {
+      const names = new Set(await readdir(dir));
+      for (const name of this.spawns.keys()) if (!names.has(name)) this.spawns.delete(name);
+      for (const name of names) {
+        if (this.spawns.has(name)) continue;
         const s = parse(await readTextFile(`${dir}/${name}`).catch(() => null));
-        if (!s?.hostPid || !s.sessionId) continue;
-        if (!byPid.has(s.hostPid)) byPid.set(s.hostPid, new Set());
-        byPid.get(s.hostPid).add(s.sessionId);
+        if (s?.hostPid && s.sessionId) this.spawns.set(name, { hostPid: s.hostPid, sessionId: s.sessionId });
       }
-    } catch {}
+    } catch (error) {
+      this.logOnce("spawns", `OmO sessions not read from ${dir}: ${error}`);
+    }
+    const byPid = new Map();
+    for (const { hostPid, sessionId } of this.spawns.values()) {
+      if (!byPid.has(hostPid)) byPid.set(hostPid, new Set());
+      byPid.get(hostPid).add(sessionId);
+    }
     const out = new Map();
     for (const [address, { pid }] of this.pids) if (pid) out.set(address, { pid, sessions: byPid.get(pid) ?? new Set() });
     return out;
@@ -179,6 +201,12 @@ export class OmoParty {
       const placed = new Set(ordered.map((c) => c.id));
       for (const c of tree) if (!placed.has(c.id)) ordered.push({ ...c, level: 0 });
       if (ordered.length) out[address] = ordered;
+    }
+    // Ties rely on the agent's foreground pid being the process hosting its OmO sessions; a wrapper in
+    // between would hide the whole party, so name a running child that no agent here claims, once.
+    const claimed = new Set(Object.values(out).flat().map((c) => c.id));
+    for (const c of children) {
+      if (!c.done && c.depth === 1 && !claimed.has(c.id)) this.logOnce(`orphan:${c.id}`, `OmO sub-agent ${c.id} matches no OmO agent here (its host pid is ${c.hostPid})`);
     }
     return out;
   }
