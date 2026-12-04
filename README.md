@@ -178,7 +178,7 @@ Also: the blue lens opens the command palette, a Pokémon portrait changes that 
 ## What's in the box
 
 - **The layout:** `layouts/pokedex.json` and its settings preview, with the look baked in (housing red `#9b293a`, LCD `#d9e8bc`, lens cyan `#71d5df`).
-- **Twelve mods** (`mods/pokedex-*`):
+- **Fourteen mods** (`mods/pokedex-*`):
 
 | Mod | Role |
 |---|---|
@@ -188,6 +188,8 @@ Also: the blue lens opens the command palette, a Pokémon portrait changes that 
 | `pokedex-tabs` | the tab bar and the Files / Changes buttons |
 | `pokedex-pane` | each pane's header |
 | `pokedex-alerts` | the drawer on the right edge |
+| `pokedex-files` | the Files panel: the focused folder's files, with read-only previews |
+| `pokedex-changes` | the Changes panel: the focused folder's git changes |
 | `pokedex-picker` | the tab picker, a clone of Herdr's |
 | `pokedex-collection` | the Kanto Dex: all 151, searchable; pick a mascot or your party |
 | `pokedex-trainer` | the trainer card: starter, party, gifts, stats, badges, bag, quests, recent catches |
@@ -246,7 +248,7 @@ Validate the mods:
 
 ```sh
 (
-  for mod in pokedex-console pokedex-spaces pokedex-agents pokedex-tabs pokedex-pane pokedex-collection pokedex-trainer pokedex-encounter pokedex-toast pokedex-picker pokedex-subagents; do
+  for mod in pokedex-console pokedex-spaces pokedex-agents pokedex-tabs pokedex-pane pokedex-collection pokedex-trainer pokedex-encounter pokedex-toast pokedex-picker pokedex-alerts pokedex-files pokedex-changes pokedex-subagents; do
     herdr-app check "$HOME/.config/herdr-app/mods/$mod" || exit 1
   done
 ) && herdr-app do layout.switch --name pokedex
