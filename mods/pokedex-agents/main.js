@@ -54,7 +54,7 @@ const viewOf = () => (shared("agents.view") === "cards" ? "cards" : "tiles");
 const partyOf = (a) => shared(OMO)?.[a.address] ?? [];
 const PARTY_STATUS = { running: "working", blocked: "blocked", completed: "done", failed: "fainted", cancelled: "fainted", lost: "fainted", killed: "fainted" };
 const partyStatus = (c) => PARTY_STATUS[c.status] ?? "idle";
-const partyWord = (c) => ({ working: "WORKING", blocked: "NEEDS YOU", done: "DONE", fainted: "FAINTED" })[partyStatus(c)] ?? (c.status === "queued" ? "QUEUED" : "WAITING");
+const partyWord = (c) => ({ working: "WORKING", blocked: "NEEDS YOU", done: "DONE", fainted: "FAINTED" })[partyStatus(c)] ?? (c.status === "queued" ? "QUEUED" : c.status === "interrupted" ? "STOPPED" : "WAITING");
 const sprite = (id, size) => image(`mods/pokedex-agents/pokemon/${id}.png`).w(size).h(size).flex_none();
 
 // A sub-agent's entry shows on the Pokedex screen (pokedex-subagents in `subagent-screen`), one at a time.
@@ -294,10 +294,17 @@ export default class Agents extends View {
   }
 
   partyLines(list) {
+    // Whether the branch at depth d goes on below row i: a later row at d before the tree climbs above d.
+    const goesOn = (i, d) => {
+      for (const n of list.slice(i + 1)) {
+        if (n.level < d) return false;
+        if (n.level === d) return true;
+      }
+      return false;
+    };
     return list.map((c, i) => {
-      const last = !list.slice(i + 1).some((n) => n.level === c.level);
-      const lead = Array.from({ length: c.level }, (_, d) => (list.slice(i + 1).some((n) => n.level === d) ? "\u2502" : ""));
-      return [...lead, last ? "\u2514" : "\u251c"];
+      const lead = Array.from({ length: c.level }, (_, d) => (goesOn(i, d) ? "\u2502" : ""));
+      return [...lead, goesOn(i, c.level) ? "\u251c" : "\u2514"];
     });
   }
 
@@ -941,6 +948,7 @@ export default class Agents extends View {
     const tile = (a) => {
       const on = a.focused;
       const subs = this.tree(all, a.address);
+      const party = partyOf(a);
       const machine = a.address.includes("/") ? a.address.split("/")[0] : null;
       const tip = tipOf(a);
       const pin = div().id(`pin-${a.address}`).flex_none().rounded(2).text_color(INK.dim).cursor_pointer()
@@ -1001,7 +1009,7 @@ export default class Agents extends View {
               .child(div().max_w(42).truncate().text_size(8.5).font_bold().child(machine))))
             .when(this.hovered === a.address || a.pinned, (el) => el.child(pin))
             .when(subs.length > 0, (el) => el.child(div().px(3).rounded(3).bg(SCREEN + "22").text_size(9).font_bold().text_color(SCREEN).child(`+${subs.length}`)))
-            .when(partyOf(a).length > 0, (el) => el.child(partyBadge(a, partyOf(a)))))
+            .when(party.length > 0, (el) => el.child(partyBadge(a, party))))
           .child(this.status(a, true)));
     };
 
@@ -1029,6 +1037,7 @@ export default class Agents extends View {
     // Compact 2-column sage-LCD Pokemon monitor tile for slim tier (115px - 219px)
     const slimTile = (a) => {
       const on = a.focused;
+      const party = partyOf(a);
       return v_flex().id(`ag-${a.address}`).flex_1().min_w(0).relative().overflow_hidden()
         .bg(LCD).border(1.5).border_color(on ? CYAN : a.status === "blocked" ? LED_RED : EDGE).border_b(2)
         .rounded(5).shadow_xs().cursor_pointer().tooltip(tipOf(a))
@@ -1048,7 +1057,7 @@ export default class Agents extends View {
           .bg(on ? SCREEN : LCD_STRIP).border_t(1).border_color(on ? SCREEN : SCREEN + "2a")
           .child(div().min_w(0).truncate().font_family(PX).text_size(10.5).line_height("11px")
             .text_color(on ? LCD : SCREEN).child(a.space_name || label(a))))
-        .when(partyOf(a).length > 0, (el) => el.child(div().absolute().top(5).left(3).child(partyBadge(a, partyOf(a)))))
+        .when(party.length > 0, (el) => el.child(div().absolute().top(5).left(3).child(partyBadge(a, party))))
         .child(div().absolute().top(4).right(3).child(this.status(a, true)));
     };
 
