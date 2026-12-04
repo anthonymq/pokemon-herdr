@@ -823,6 +823,36 @@ export default class Agents extends View {
       .child(div().text_size(9).font_bold().text_color(LCD).child(String(party.length)))
       .when(party.some((c) => partyStatus(c) === "working"), (el) => el.loop("opacity", { from: 0.6, to: 1, period: 900 }));
 
+    // A tile's unfinished OmO sub-agents at a glance, most urgent first: the Poke Ball keeps the full party.
+    const GLANCE_ORDER = { blocked: 0, working: 1 };
+    const activeParty = (party) => party.filter((c) => !c.done)
+      .sort((x, y) => (GLANCE_ORDER[partyStatus(x)] ?? 2) - (GLANCE_ORDER[partyStatus(y)] ?? 2));
+    const GLANCE_DOT = { blocked: LED_RED, working: LED_AMBER };
+    const partyGlance = (a, active, size, room) => {
+      const fit = Math.max(1, Math.floor((room + 2) / (size + 4)));
+      const shown = active.length > fit ? active.slice(0, fit - 1) : active;
+      const more = active.length - shown.length;
+      return h_flex().w_full().h(size + 4).flex_none().px(3).gap(2).items_center().justify_center()
+        .children(shown.map((c) => {
+          const s = partyStatus(c);
+          return div().id(`glance-${a.address}-${c.id}`).relative().flex_none().size(size + 2)
+            .flex().items_center().justify_center().rounded(3)
+            .border_1().border_color(s === "blocked" ? LED_RED : SCREEN + "00")
+            .cursor_pointer()
+            .tooltip(`${c.speciesName} \u00b7 ${c.role ?? "sub-agent"} \u00b7 ${partyWord(c)}${c.summary ? `\n${c.summary}` : ""}\nClick for its Pokedex entry`)
+            .hover((el) => el.bg(SCREEN + "22").border_color(CYAN))
+            .on_click((_e, cx) => {
+              cx.stop_propagation();
+              openEntry(c, a.address);
+            })
+            .child(div().relative().flex_none().child(sprite(c.species, size))
+              .when(s === "working", (el) => el.loop("top", { from: 0, to: -2, period: 900 })))
+            .child(div().absolute().bottom(0).right(0).size(5).rounded(3).border_1().border_color(LCD).bg(GLANCE_DOT[s] ?? INK.dim));
+        }))
+        .when(more > 0, (el) => el.child(div().flex_none().text_size(9).font_bold().text_color(SCREEN).child(`+${more}`)));
+    };
+    const tileWidth = () => (inner - (isSlim ? 5 : 6) * (cols - 1)) / cols;
+
     const leads = leadPanes(panes());
     const tabs = new Map(spaces().flatMap(s => s.tabs).map(tab => [tab.id, tab]));
     const labels = new Map(list.map(a => {
@@ -949,6 +979,7 @@ export default class Agents extends View {
       const on = a.focused;
       const subs = this.tree(all, a.address);
       const party = partyOf(a);
+      const active = activeParty(party);
       const machine = a.address.includes("/") ? a.address.split("/")[0] : null;
       const tip = tipOf(a);
       const pin = div().id(`pin-${a.address}`).flex_none().rounded(2).text_color(INK.dim).cursor_pointer()
@@ -990,11 +1021,13 @@ export default class Agents extends View {
         // Top optical accent edge (cyan laser bar when focused, crimson when blocked, soft specular highlight otherwise)
         .child(div().h(2.5).w_full().flex_none().bg(on ? CYAN : a.status === "blocked" ? LED_RED : LCD_HI))
         // Recessed sprite display bay with subtle Pokeball watermark
-        .child(div().relative().w_full().h(58).flex_none().overflow_hidden().flex().items_center().justify_center()
-          .child(image(`${ART}/pokeball-watermark.svg`).absolute().size(44).opacity(0.95))
-          .child(div().relative().flex_none().child(projectIcon(a.space_name, 74))
+        // (it gives up a strip to the party glance, so the tile keeps its height)
+        .child(div().relative().w_full().h(active.length ? 32 : 58).flex_none().overflow_hidden().flex().items_center().justify_center()
+          .child(image(`${ART}/pokeball-watermark.svg`).absolute().size(active.length ? 28 : 44).opacity(0.95))
+          .child(div().relative().flex_none().child(projectIcon(a.space_name, active.length ? 46 : 74))
             .when(a.status === "working", (el) => el.loop("top", { from: 0, to: -3, period: 1000 }))
             .when(a.status === "blocked", (el) => el.loop("opacity", { from: 0.55, to: 1, period: 800 }))))
+        .when(active.length > 0, (el) => el.child(partyGlance(a, active, 22, tileWidth() - 9)))
         // Nameplate strip along bottom edge
         .child(h_flex().w_full().h(17).px(4).justify_center().items_center()
           .bg(on ? SCREEN : LCD_STRIP).border_t(1).border_color(on ? SCREEN : SCREEN + "2a")
@@ -1038,6 +1071,7 @@ export default class Agents extends View {
     const slimTile = (a) => {
       const on = a.focused;
       const party = partyOf(a);
+      const active = activeParty(party);
       return v_flex().id(`ag-${a.address}`).flex_1().min_w(0).relative().overflow_hidden()
         .bg(LCD).border(1.5).border_color(on ? CYAN : a.status === "blocked" ? LED_RED : EDGE).border_b(2)
         .rounded(5).shadow_xs().cursor_pointer().tooltip(tipOf(a))
@@ -1048,11 +1082,12 @@ export default class Agents extends View {
           openCollection({ mode: "mascot", project: projectKey(a.space_name), label: a.space_name, partner: POKEMON[projectPet(a.space_name)] });
         })
         .child(div().h(2).w_full().flex_none().bg(on ? CYAN : a.status === "blocked" ? LED_RED : LCD_HI))
-        .child(div().relative().w_full().h(40).flex_none().overflow_hidden().flex().items_center().justify_center()
-          .child(image(`${ART}/pokeball-watermark.svg`).absolute().size(32).opacity(0.9))
-          .child(div().relative().flex_none().child(projectIcon(a.space_name, 48))
+        .child(div().relative().w_full().h(active.length ? 20 : 40).flex_none().overflow_hidden().flex().items_center().justify_center()
+          .child(image(`${ART}/pokeball-watermark.svg`).absolute().size(active.length ? 18 : 32).opacity(0.9))
+          .child(div().relative().flex_none().child(projectIcon(a.space_name, active.length ? 28 : 48))
             .when(a.status === "working", el => el.loop("top", { from: 0, to: -2.5, period: 1000 }))
             .when(a.status === "blocked", el => el.loop("opacity", { from: 0.55, to: 1, period: 800 }))))
+        .when(active.length > 0, (el) => el.child(partyGlance(a, active, 16, tileWidth() - 9)))
         .child(h_flex().w_full().h(15).px(3).justify_center().items_center()
           .bg(on ? SCREEN : LCD_STRIP).border_t(1).border_color(on ? SCREEN : SCREEN + "2a")
           .child(div().min_w(0).truncate().font_family(PX).text_size(10.5).line_height("11px")
