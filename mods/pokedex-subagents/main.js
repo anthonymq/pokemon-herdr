@@ -4,10 +4,12 @@
 // pick replaces it. It reads the sub-agent as pokedex-agents publishes it (shared "pokedex.omo", see
 // pokedex-agents/omo.js), follows the child's own session transcript as a field log, and talks to the
 // child through omo-link.js: SAY sends a message (a steer while it works, a prompt when it waits), STOP
-// ends its turn.
+// ends its turn. A sub-agent started with `hc run` (any harness) comes with REQ.member instead: its field log
+// is its terminal's screen (`hc read`), SAY types into it (`hc send`) and STOP presses its stop key
+// (`hc interrupt`).
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, ScrollHandle } from "gpui-base";
-import { shared, run, exec, appHome, home, writeTextFile, checking, agents, settings } from "herdr";
+import { shared, run, exec, hc, appHome, home, writeTextFile, checking, agents, terminals, settings } from "herdr";
 import { unlink } from "fs/promises";
 
 // Mods can't import each other: keep OMO, DONE and duration() in step with pokedex-agents (omo.js, main.js).
@@ -49,6 +51,9 @@ const STATUS = {
   killed: ["FAINTED", C.red],
 };
 const DONE = new Set(["completed", "failed", "cancelled", "lost", "killed"]);
+// A terminal sub-agent's plain Herdr status, in the task-record words STATUS knows.
+const TERM_STATUS = { working: "running", blocked: "blocked", error: "blocked" };
+const SCREEN_LINES = 60;
 const LOG_BYTES = 262144;
 const LOG_ITEMS = 80;
 const COMPACT = 760;
@@ -92,6 +97,12 @@ function fieldLog(text) {
   return { items: items.slice(-LOG_ITEMS), state };
 }
 
+// A terminal sub-agent's field log: the tail of its screen, as `hc read` prints it.
+function screenLog(text) {
+  const lines = text.replace(/\s+$/, "").split("\n").map((l) => l.replace(/\s+$/, ""));
+  return { items: lines.slice(-LOG_ITEMS).map((t) => ({ kind: "line", text: t })), state: null };
+}
+
 export default class SubAgentEntry extends View {
   init(_props, cx) {
     this.width = 1000;
@@ -128,8 +139,15 @@ export default class SubAgentEntry extends View {
   }
 
   current() {
-    const { task, trainer } = shared(REQ) ?? {};
+    const { task, trainer, member } = shared(REQ) ?? {};
     if (!task) return null;
+    if (member?.terminal) {
+      const t = terminals().find((x) => x.address === member.terminal && x.state === "live");
+      if (!t) return null;
+      this.entry = { ...member, id: t.address, status: TERM_STATUS[t.status] ?? "idle", depth: (member.level ?? 0) + 1,
+        summary: `Terminal ${t.address}${t.cwd ? ` \u00b7 ${t.cwd}` : ""}` };
+      return this.entry;
+    }
     const all = shared(OMO) ?? {};
     const found = (all[trainer] ?? []).find((c) => c.id === task)
       ?? Object.values(all).flat().find((c) => c.id === task);
@@ -139,12 +157,14 @@ export default class SubAgentEntry extends View {
 
   async follow(cx) {
     const e = this.current() ?? this.entry;
-    if (!e?.transcript) return;
+    if (!e?.transcript && !e?.terminal) return;
     const seq = this.lastSeq;
     try {
-      const r = await exec("tail", ["-c", String(LOG_BYTES), e.transcript], { timeout: 5000 });
+      const r = e.terminal
+        ? await hc(["read", e.terminal, "--lines", String(SCREEN_LINES)])
+        : await exec("tail", ["-c", String(LOG_BYTES), e.transcript], { timeout: 5000 });
       if (r.code !== 0 || seq !== this.lastSeq) return;
-      const next = fieldLog(r.stdout);
+      const next = e.terminal ? screenLog(r.stdout) : fieldLog(r.stdout);
       const grew = next.items.length !== this.log.items.length || JSON.stringify(next.items.at(-1)) !== JSON.stringify(this.log.items.at(-1));
       // Follow new items only when the log is already at its end: someone reading back stays put.
       const atEnd = this.scroll.offset().y + this.scroll.viewport_size().height >= this.scroll.content_size().height - 1;
@@ -164,16 +184,20 @@ export default class SubAgentEntry extends View {
       });
   }
 
-  // The live entry while SAY and STOP may act on it: running on its own session host.
+  // The live entry while SAY and STOP may act on it: a live terminal, or running on its own session host.
   talkable() {
     const e = this.current();
-    return e?.socket && e.session && !DONE.has(e.status) ? e : null;
+    return e?.terminal || (e?.socket && e.session && !DONE.has(e.status)) ? e : null;
   }
 
   say(cx) {
     const e = this.talkable();
     const text = this.input.value().trim();
     if (!text || !e || this.sending) return;
+    if (e.terminal) return this.hcAct(cx, ["send", e.terminal, text], () => {
+      this.input.set_value("");
+      return "Typed into its terminal.";
+    });
     this.act(cx, ["say", e.socket, e.session], (r) => {
       this.input.set_value("");
       return r.sent === "steer" ? "Delivered while it works (steer)." : "Delivered: it reads it on its next turn.";
@@ -183,7 +207,29 @@ export default class SubAgentEntry extends View {
   stop(cx) {
     const e = this.talkable();
     if (!e || this.sending) return;
+    if (e.terminal) return this.hcAct(cx, ["interrupt", e.terminal], (r) => {
+      // hc reports {key, outcome}: what it pressed and what the program did.
+      try { const o = JSON.parse(r.stdout); return `Pressed ${o.key}: it ${o.outcome}.`; } catch { return "Its stop key was pressed."; }
+    });
     this.act(cx, ["stop", e.socket, e.session], () => "Its current turn was stopped; it stays in your party.");
+  }
+
+  // SAY and STOP for a terminal sub-agent: the same hc commands a person would run, whatever the harness.
+  hcAct(cx, args, done) {
+    this.sending = true;
+    this.note = { text: "Sending\u2026", tone: C.muted };
+    cx.notify();
+    cx.spawn(async (cx) => {
+      try {
+        const r = await hc(args);
+        this.note = r.code === 0 ? { text: done(r), tone: C.green } : { text: oneLine(r.stderr || r.stdout) || `hc exited ${r.code}`, tone: C.red };
+      } catch (error) {
+        this.note = { text: String(error), tone: C.red };
+      }
+      this.sending = false;
+      await this.follow(cx);
+      cx.notify();
+    });
   }
 
   // SAY's message goes through a private file, not the command line, where every local user could read
@@ -249,7 +295,7 @@ export default class SubAgentEntry extends View {
     const now = Date.now();
     return [
       ["TIME", e.startedAt ? duration((e.endedAt ?? now) - e.startedAt) : "\u2014"],
-      ["MOVES", String(e.stats?.tool_calls ?? this.log.items.filter((i) => i.kind === "move").length)],
+      ["MOVES", e.terminal ? "\u2014" : String(e.stats?.tool_calls ?? this.log.items.filter((i) => i.kind === "move").length)],
       ["DEPTH", String(e.depth ?? 1)],
     ];
   }
@@ -304,6 +350,10 @@ export default class SubAgentEntry extends View {
   }
 
   logItem(item, i) {
+    if (item.kind === "line") {
+      return div().id(`log-${i}`).flex_none().font_family("JetBrains Mono").text_size(11.5).line_height("16px")
+        .text_color(C.muted).child(item.text || "\u00a0");
+    }
     const tag = { order: ["ORDER", C.lcd, C.ink], said: ["SAID", C.raised, C.cream], move: ["MOVE", C.panel, C.cyan], miss: ["MISS", C.crimson, C.cream] }[item.kind];
     return h_flex().id(`log-${i}`).flex_none().gap(8).items_start().py(3)
       .child(div().mt(1).child(this.pill(tag[0], tag[1], tag[2])))
@@ -318,7 +368,7 @@ export default class SubAgentEntry extends View {
     const e = live ?? this.entry;
     const gone = Boolean(e) && !live;
     const canTalk = Boolean(this.talkable());
-    const why = e?.inProcess ? "It runs inside its trainer's own session: read it here, talk to it through its trainer" : "It's no longer running";
+    const why = e?.terminal ? "Its terminal is gone" : e?.inProcess ? "It runs inside its trainer's own session: read it here, talk to it through its trainer" : "It's no longer running";
     const compact = this.width < COMPACT;
     const trainer = shared(REQ)?.trainer;
     const trainerName = agents().find((a) => a.address === trainer)?.space_name ?? "its trainer";
@@ -339,6 +389,11 @@ export default class SubAgentEntry extends View {
           .child(div().size(7).rounded(4).flex_none().bg(led).when(e?.status === "running", (el) => el.loop("opacity", { from: 0.35, to: 1, period: 900 })))
           .child(div().font_family(PIXEL).text_size(12).text_color(C.cream).child(gone ? "IN ITS BALL" : word))
           .when(Boolean(e?.startedAt), (el) => el.child(div().text_size(10.5).font_semibold().text_color(C.lcd).child(this.stats(e)[0][1]))))
+        .when(Boolean(e?.terminal) && !gone, (el) => el.child(this.softKey("entry-open", "OPEN", "Go to its terminal: its pane, or a peek", () => {
+          run("layout.select", { stack: "screen", child: "work-body" });
+          if (agents().some((a) => a.address === e.terminal)) run("pane.focus", { terminal: e.terminal });
+          else run("terminal.peek", { terminal: e.terminal });
+        })))
         .child(this.softKey("entry-trainer", "TRAINER", `Go to ${trainerName}, the agent that sent it out`, () => {
           run("layout.select", { stack: "screen", child: "work-body" });
           if (trainer) run("agent.focus", { terminal: trainer });
@@ -364,6 +419,7 @@ export default class SubAgentEntry extends View {
       .child(this.note?.text ?? (gone ? "Back in its Pok\u00e9 Ball: it left the party. This entry shows what was last seen."
         : e?.error && DONE.has(e.status) ? `Fainted: ${e.error}`
         : e && DONE.has(e.status) ? "Finished sub-agents leave the party after 10 minutes."
+        : e?.terminal ? "SAY types into its terminal (hc send); STOP presses its stop key (hc interrupt)."
         : e?.inProcess ? "It runs inside its trainer's session: SAY and STOP need a sub-agent with its own session host."
         : "Messages reach it as if you typed in its own session."));
 

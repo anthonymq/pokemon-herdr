@@ -64,7 +64,9 @@ const entryShown = (c) => activeScreen() === "subagent-screen" && shared(SUBAGEN
 
 function openEntry(c, trainer) {
   if (entryShown(c)) return showWorkspaceScreen();
-  setShared(SUBAGENT_REQ, { seq: Date.now(), task: c.id, trainer, returnTo: "work-body" });
+  // A terminal sub-agent isn't in shared(OMO): the entry gets what it needs to draw it, and reads the rest from hc.
+  const member = c.terminal ? { terminal: c.terminal, name: c.name, role: c.role, species: c.species, speciesName: c.speciesName, level: c.level } : null;
+  setShared(SUBAGENT_REQ, { seq: Date.now(), task: c.id, trainer, member, returnTo: "work-body" });
   run("layout.select", { stack: "screen", child: "subagent-screen" });
 }
 
@@ -81,15 +83,7 @@ function hcParty(all, addr, listed, level = 0) {
   });
 }
 const crewOf = (a, all, listed) => [...hcParty(all, a.address, listed), ...partyOf(a)];
-const memberHint = (c) => (c.terminal ? "Click to open it" : "Click for its Pokedex entry");
 
-// A terminal sub-agent opens where it is (its pane, else a peek); an OmO one opens its Pokedex entry.
-function openMember(c, trainer) {
-  if (!c.terminal) return openEntry(c, trainer);
-  showWorkspaceScreen();
-  if (agents().some((x) => x.address === c.terminal)) run("pane.focus", { terminal: c.terminal });
-  else run("terminal.peek", { terminal: c.terminal });
-}
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -302,12 +296,12 @@ export default class Agents extends View {
         .text_size(11.5)
         .cursor_pointer()
         .opacity(s === "fainted" ? 0.7 : 1)
-        .tooltip(`${c.speciesName} \u00b7 ${c.role ?? "sub-agent"} \u00b7 ${partyWord(c)}${c.model ? ` \u00b7 ${c.model}` : ""}${c.summary ? `\n${c.summary}` : ""}\n${memberHint(c)}`)
+        .tooltip(`${c.speciesName} \u00b7 ${c.role ?? "sub-agent"} \u00b7 ${partyWord(c)}${c.model ? ` \u00b7 ${c.model}` : ""}${c.summary ? `\n${c.summary}` : ""}\nClick for its Pokedex entry`)
         .hover((el) => el.bg(dark ? SCREEN_RAISED : LCD_HI).border_color(CYAN))
         .on_click((_e, cx) => {
           cx.stop_propagation();
           if (props()?.party) closeOverlay(props().overlay);
-          openMember(c, trainer);
+          openEntry(c, trainer);
         })
         .child(image(`${ART}/pokeball.svg`).size(10).flex_none().opacity(s === "fainted" ? 0.5 : 1))
         .child(div().relative().flex_none().child(sprite(c.species, 20))
@@ -863,11 +857,11 @@ export default class Agents extends View {
           return div().id(`glance-${a.address}-${c.id}`).flex_none().size(size).ml(i ? -lap : 0)
             .rounded(size / 2).overflow_hidden().bg(LCD_HI).border(1.5).border_color(GLANCE_RING[s] ?? SCREEN + "66")
             .shadow_xs().flex().items_center().justify_center().cursor_pointer()
-            .tooltip(`${c.speciesName} \u00b7 ${c.name} \u00b7 ${partyWord(c)}${c.summary ? `\n${c.summary}` : ""}\n${memberHint(c)}`)
+            .tooltip(`${c.speciesName} \u00b7 ${c.name} \u00b7 ${partyWord(c)}${c.summary ? `\n${c.summary}` : ""}\nClick for its Pokedex entry`)
             .hover((el) => el.border_color(CYAN))
             .on_click((_e, cx) => {
               cx.stop_propagation();
-              openMember(c, a.address);
+              openEntry(c, a.address);
             })
             .child(sprite(c.species, Math.round(size * 1.25)))
             .when(s === "working", (el) => el.loop("opacity", { from: 0.7, to: 1, period: 900 }));
