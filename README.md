@@ -20,7 +20,7 @@ Everything in the screenshot above, region by region:
 |---|---|
 | **Top left** | The Pokédex lens and the brand plate. Drag it to move the window. |
 | **Projects / Spaces** | Every space, with its mascot Pokémon beside its name. |
-| **Pokémon / Agents** | Every agent as a sprite on a pale LCD card: working, needs you, done, idle. Tiles, or cards with sub-agents. An OMO agent's own sub-agents ride along in their Poké Balls. |
+| **Pokémon / Agents** | Every agent as a sprite on a pale LCD card: working, needs you, done, idle. Tiles, or cards with sub-agents. Every agent's sub-agents ride along in their Poké Balls. |
 | **Footer** | Trainer level, streak, and the badges you've earned (or what waits for you: your starter, a gift). Click for the trainer card. |
 | **Right edge** | The alerts drawer. It peeks out as status dots; hover and it slides open with Jump, Peek and Pin. |
 | **Status bar** | The focused folder's git state, the tall grass (wild Pokémon waiting), your alert and hard mode settings, and a count of who's working. |
@@ -149,6 +149,7 @@ Click **Kanto Dex** in the agents list for all 151. Your catches are lit, the on
 OMO's `task` tool sends sub-agents out inside OMO itself, so Herdr never sees them as terminals. The Pokédex reads OMO's own task records (`~/.omo/agent/rpc/task-stores.json` and the stores it lists) and shows each sub-agent under the OMO agent that sent it out, as the Gen 1 Pokémon of its role: Jolteon for `quick`, Alakazam for `ultrabrain`, Zubat for `explore`, Ditto for `visual-engineering`, Gyarados for `deep-high` and so on (Eevee when the role is new).
 
 - **Tiles:** a Poké Ball count on the agent's tile; click it for the party.
+- **Any harness:** sub-agents an agent starts with `hc run` (agy, Claude Code, Codex, OMO...) join the same party and Poké Ball count, read from Herdr's own terminals; clicking one opens its pane, or peeks at it.
 - **Cards with sub-agents:** each sub-agent is a row under its agent, with its time out and its status (working, needs you, done, fainted). Sub-agents of sub-agents hang under their own trainer.
 - **Its Pokédex entry:** click a sub-agent and its entry fills the Pokédex screen, like the trainer card and the Kanto Dex: its number, species, role, model, status, time, moves and orders on the specimen display, and a live **field log** read from its own session: the orders it got, what it said, the moves (tools) it made. One entry at a time: click another sub-agent to switch, the same one again (or ×, or Esc) to go back to your terminals.
 - **Talk to it:** type in the entry and press **SAY**: the message reaches it as if you typed in its session, steering it while it works, starting a new turn when it waits. **STOP** ends its current turn; it stays in the party. **TRAINER** jumps to the agent that sent it out.

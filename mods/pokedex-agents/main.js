@@ -6,7 +6,8 @@ import { v_flex, h_flex } from "gpui-base";
 import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, layout, settings, exec, hc, checking } from "herdr";
 import { game, projectKey, projectLabel, savedKey, defaultPartner, PROJECTS } from "./game.js";
 import { send, mirror } from "./server.js";
-import { OmoParty, OMO } from "./omo.js";
+import { OmoParty, OMO, speciesOf } from "./omo.js";
+import { nameOf } from "./game.js";
 
 const BUILD = Math.random(); // module code runs once per source version
 
@@ -65,6 +66,29 @@ function openEntry(c, trainer) {
   if (entryShown(c)) return showWorkspaceScreen();
   setShared(SUBAGENT_REQ, { seq: Date.now(), task: c.id, trainer, returnTo: "work-body" });
   run("layout.select", { stack: "screen", child: "subagent-screen" });
+}
+
+// Sub-agents an agent started with `hc run`, whatever the harness (agy, Claude Code, Codex, OmO...):
+// Herdr knows them as terminals with a `parent`. They join the party beside OmO's own task children.
+const HC_STATUS = { working: "running", blocked: "blocked" };
+function hcParty(all, addr, listed, level = 0) {
+  return all.filter((k) => k.parent === addr && k.state === "live").flatMap((k) => {
+    const role = k.template || k.program?.key || null;
+    const species = speciesOf(role);
+    const member = { id: k.address, terminal: k.address, name: k.name || k.template || k.program?.name || k.address,
+      role, species, speciesName: nameOf(species), status: HC_STATUS[kidStatus(k, listed)] ?? "idle", done: false, level };
+    return [member, ...hcParty(all, k.address, listed, level + 1)];
+  });
+}
+const crewOf = (a, all, listed) => [...hcParty(all, a.address, listed), ...partyOf(a)];
+const memberHint = (c) => (c.terminal ? "Click to open it" : "Click for its Pokedex entry");
+
+// A terminal sub-agent opens where it is (its pane, else a peek); an OmO one opens its Pokedex entry.
+function openMember(c, trainer) {
+  if (!c.terminal) return openEntry(c, trainer);
+  showWorkspaceScreen();
+  if (agents().some((x) => x.address === c.terminal)) run("pane.focus", { terminal: c.terminal });
+  else run("terminal.peek", { terminal: c.terminal });
 }
 
 function find(node, id) {
@@ -278,12 +302,12 @@ export default class Agents extends View {
         .text_size(11.5)
         .cursor_pointer()
         .opacity(s === "fainted" ? 0.7 : 1)
-        .tooltip(`${c.speciesName} \u00b7 ${c.role ?? "sub-agent"} \u00b7 ${partyWord(c)}${c.model ? ` \u00b7 ${c.model}` : ""}${c.summary ? `\n${c.summary}` : ""}\nClick for its Pokedex entry`)
+        .tooltip(`${c.speciesName} \u00b7 ${c.role ?? "sub-agent"} \u00b7 ${partyWord(c)}${c.model ? ` \u00b7 ${c.model}` : ""}${c.summary ? `\n${c.summary}` : ""}\n${memberHint(c)}`)
         .hover((el) => el.bg(dark ? SCREEN_RAISED : LCD_HI).border_color(CYAN))
         .on_click((_e, cx) => {
           cx.stop_propagation();
           if (props()?.party) closeOverlay(props().overlay);
-          openEntry(c, trainer);
+          openMember(c, trainer);
         })
         .child(image(`${ART}/pokeball.svg`).size(10).flex_none().opacity(s === "fainted" ? 0.5 : 1))
         .child(div().relative().flex_none().child(sprite(c.species, 20))
@@ -311,7 +335,7 @@ export default class Agents extends View {
   partyMenu() {
     const trainer = props().party;
     const a = agents().find((x) => x.address === trainer);
-    const list = a ? partyOf(a) : [];
+    const list = a ? crewOf(a, terminals(), new Map(agents().map((x) => [x.address, x.status]))) : [];
     const lines = this.partyLines(list);
     return v_flex()
       .size_full()
@@ -800,7 +824,7 @@ export default class Agents extends View {
         .when(!open, (el) => el.child(String(subs.length + party.length)));
     };
 
-    // The Poke Ball count on a tile: its OmO sub-agents, opened as a party list.
+    // The Poke Ball count on a tile: its sub-agents (terminal and OmO ones), opened as a party list.
     const partyBadge = (a, party) => h_flex()
       .id(`party-${a.address}`)
       .flex_none()
@@ -813,7 +837,7 @@ export default class Agents extends View {
       .border_1()
       .border_color(party.some((c) => partyStatus(c) === "blocked") ? LED_RED : SCREEN)
       .cursor_pointer()
-      .tooltip(`${party.length} OmO sub-agent${party.length > 1 ? "s" : ""} \u00b7 Click for the party`)
+      .tooltip(`${party.length} sub-agent${party.length > 1 ? "s" : ""} \u00b7 Click for the party`)
       .hover((el) => el.border_color(CYAN))
       .on_click((_e, cx) => {
         cx.stop_propagation();
@@ -823,7 +847,7 @@ export default class Agents extends View {
       .child(div().text_size(9).font_bold().text_color(LCD).child(String(party.length)))
       .when(party.some((c) => partyStatus(c) === "working"), (el) => el.loop("opacity", { from: 0.6, to: 1, period: 900 }));
 
-    // A tile's unfinished OmO sub-agents at a glance, most urgent first: the Poke Ball keeps the full party.
+    // A tile's unfinished sub-agents at a glance, most urgent first: the Poke Ball keeps the full party.
     const GLANCE_ORDER = { blocked: 0, working: 1 };
     const activeParty = (party) => party.filter((c) => !c.done)
       .sort((x, y) => (GLANCE_ORDER[partyStatus(x)] ?? 2) - (GLANCE_ORDER[partyStatus(y)] ?? 2));
@@ -839,11 +863,11 @@ export default class Agents extends View {
             .flex().items_center().justify_center().rounded(3)
             .border_1().border_color(s === "blocked" ? LED_RED : SCREEN + "00")
             .cursor_pointer()
-            .tooltip(`${c.speciesName} \u00b7 ${c.role ?? "sub-agent"} \u00b7 ${partyWord(c)}${c.summary ? `\n${c.summary}` : ""}\nClick for its Pokedex entry`)
+            .tooltip(`${c.speciesName} \u00b7 ${c.role ?? "sub-agent"} \u00b7 ${partyWord(c)}${c.summary ? `\n${c.summary}` : ""}\n${memberHint(c)}`)
             .hover((el) => el.bg(SCREEN + "22").border_color(CYAN))
             .on_click((_e, cx) => {
               cx.stop_propagation();
-              openEntry(c, a.address);
+              openMember(c, a.address);
             })
             .child(div().relative().flex_none().child(sprite(c.species, size))
               .when(s === "working", (el) => el.loop("top", { from: 0, to: -2, period: 900 })))
@@ -934,13 +958,11 @@ export default class Agents extends View {
     };
 
     const tipOf = (a) => {
-      const subs = this.tree(all, a.address);
-      const party = partyOf(a);
+      const party = crewOf(a, all, this.listed);
       const when = this.since(a);
       const machine = a.address.includes("/") ? a.address.split("/")[0] : null;
       return [a.space_name || label(a), machine ? `on ${machine}` : "on this computer", detail.get(a.address), STATUS_WORD[a.status], programName(a), when ? duration(now - when) : null,
-        subs.length ? `${subs.length} sub-agent${subs.length > 1 ? "s" : ""}` : null,
-        party.length ? `${party.length} OmO sub-agent${party.length > 1 ? "s" : ""}` : null].filter(Boolean).join(" \u00b7 ");
+        party.length ? `${party.length} sub-agent${party.length > 1 ? "s" : ""}` : null].filter(Boolean).join(" \u00b7 ");
     };
 
     const MINI = 44;
@@ -977,8 +999,7 @@ export default class Agents extends View {
     // Tactile Gen 1 LCD Monitor Tile
     const tile = (a) => {
       const on = a.focused;
-      const subs = this.tree(all, a.address);
-      const party = partyOf(a);
+      const party = crewOf(a, all, this.listed);
       const active = activeParty(party);
       const machine = a.address.includes("/") ? a.address.split("/")[0] : null;
       const tip = tipOf(a);
@@ -1041,7 +1062,6 @@ export default class Agents extends View {
               .child(svg("mods/pokedex-spaces/art/server.svg").size(9).flex_none())
               .child(div().max_w(42).truncate().text_size(8.5).font_bold().child(machine))))
             .when(this.hovered === a.address || a.pinned, (el) => el.child(pin))
-            .when(subs.length > 0, (el) => el.child(div().px(3).rounded(3).bg(SCREEN + "22").text_size(9).font_bold().text_color(SCREEN).child(`+${subs.length}`)))
             .when(party.length > 0, (el) => el.child(partyBadge(a, party))))
           .child(this.status(a, true)));
     };
@@ -1070,7 +1090,7 @@ export default class Agents extends View {
     // Compact 2-column sage-LCD Pokemon monitor tile for slim tier (115px - 219px)
     const slimTile = (a) => {
       const on = a.focused;
-      const party = partyOf(a);
+      const party = crewOf(a, all, this.listed);
       const active = activeParty(party);
       return v_flex().id(`ag-${a.address}`).flex_1().min_w(0).relative().overflow_hidden()
         .bg(LCD).border(1.5).border_color(on ? CYAN : a.status === "blocked" ? LED_RED : EDGE).border_b(2)
