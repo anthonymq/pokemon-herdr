@@ -7,8 +7,10 @@
 // ends its turn.
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, ScrollHandle } from "gpui-base";
-import { shared, run, exec, appHome, checking, agents, settings } from "herdr";
+import { shared, run, exec, appHome, home, writeTextFile, checking, agents, settings } from "herdr";
+import { unlink } from "fs/promises";
 
+// Mods can't import each other: keep OMO, DONE and duration() in step with pokedex-agents (omo.js, main.js).
 const OMO = "pokedex.omo";
 const REQ = "pokedex.subagent.req";
 const PIXEL = "PxPlus IBM VGA 8x16";
@@ -39,6 +41,7 @@ const STATUS = {
   running: ["WORKING", C.amber],
   queued: ["QUEUED", C.muted],
   blocked: ["NEEDS YOU", C.red],
+  interrupted: ["STOPPED", C.amber], // after STOP: alive, a SAY starts it again
   completed: ["DONE", C.green],
   failed: ["FAINTED", C.red],
   cancelled: ["FAINTED", C.red],
@@ -68,7 +71,9 @@ function fieldLog(text) {
   const items = [];
   let state = null;
   const lines = text.split("\n");
-  for (const line of lines.slice(text.length >= LOG_BYTES ? 1 : 0)) {
+  // A full tail starts mid-line (and maybe mid-character): drop that first piece.
+  const cut = new TextEncoder().encode(text).length >= LOG_BYTES - 4;
+  for (const line of lines.slice(cut ? 1 : 0)) {
     let e;
     try { e = JSON.parse(line); } catch { continue; }
     if (e.type === "custom" && e.customType === "session-lifecycle") state = e.data?.state ?? state;
@@ -141,8 +146,10 @@ export default class SubAgentEntry extends View {
       if (r.code !== 0 || seq !== this.lastSeq) return;
       const next = fieldLog(r.stdout);
       const grew = next.items.length !== this.log.items.length || JSON.stringify(next.items.at(-1)) !== JSON.stringify(this.log.items.at(-1));
+      // Follow new items only when the log is already at its end: someone reading back stays put.
+      const atEnd = this.scroll.offset().y + this.scroll.viewport_size().height >= this.scroll.content_size().height - 1;
       this.log = next;
-      if (grew) this.scroll.scroll_to_item(Math.max(0, next.items.length - 1));
+      if (grew && atEnd) this.scroll.scroll_to_item(Math.max(0, next.items.length - 1));
       cx.notify();
     } catch (error) {
       console.log(`pokedex-subagents: transcript not read: ${error}`);
@@ -167,10 +174,10 @@ export default class SubAgentEntry extends View {
     const e = this.talkable();
     const text = this.input.value().trim();
     if (!text || !e || this.sending) return;
-    this.act(cx, ["say", e.socket, e.session, text], (r) => {
+    this.act(cx, ["say", e.socket, e.session], (r) => {
       this.input.set_value("");
       return r.sent === "steer" ? "Delivered while it works (steer)." : "Delivered: it reads it on its next turn.";
-    });
+    }, text);
   }
 
   stop(cx) {
@@ -179,17 +186,26 @@ export default class SubAgentEntry extends View {
     this.act(cx, ["stop", e.socket, e.session], () => "Its current turn was stopped; it stays in your party.");
   }
 
-  act(cx, args, done) {
+  // SAY's message goes through a private file, not the command line, where every local user could read
+  // it in `ps` and a long one would hit the argument limit. omo-link.js deletes it once read.
+  act(cx, args, done, message = null) {
     this.sending = true;
     this.note = { text: "Sending\u2026", tone: C.muted };
     cx.notify();
     cx.spawn(async (cx) => {
+      const dir = `${home()}/.cache/pokedex-subagents`;
+      const file = message == null ? null : `${dir}/say-${Date.now()}-${Math.random().toString(36).slice(2)}.txt`;
       try {
-        const r = await this.link(args);
+        if (file) {
+          await exec("mkdir", ["-p", "-m", "700", dir]);
+          await writeTextFile(file, message, null);
+        }
+        const r = await this.link(file ? [...args, file] : args);
         this.note = r.ok ? { text: done(r), tone: C.green } : { text: r.error ?? "It didn't answer.", tone: C.red };
       } catch (error) {
         this.note = { text: String(error), tone: C.red };
       }
+      if (file) await unlink(file).catch(() => {});
       this.sending = false;
       await this.follow(cx);
       cx.notify();

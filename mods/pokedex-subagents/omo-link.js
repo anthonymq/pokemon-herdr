@@ -1,14 +1,17 @@
 #!/usr/bin/env bun
 // Talks to a running OmO sub-agent (a senpi-task worker session) over its RPC host socket, the way
 // `omo --attach` talks to a session, which can't reach workers: it lists them only with include_workers.
-// Usage: bun omo-link.js say <socket> <durableSessionId> <message>
+// Usage: bun omo-link.js say <socket> <durableSessionId> <messageFile>   (read, then deleted)
 //        bun omo-link.js stop <socket> <durableSessionId>
+// The message comes in a file so it never shows on a command line (`ps`) or hits its length limit.
+// These RPC commands are OmO's own session-host protocol (checked against OmO 5.1.92), not a public
+// API: an answer in another shape fails loudly instead of guessing.
 // Prints one JSON line: {"ok":true,"sent":"steer"|"prompt"|"abort"} or {"ok":false,"error":"..."}.
 // It attaches, acts and releases its attachment; the worker is retained on disconnect, so it keeps running.
 import { randomUUID } from "node:crypto";
+import { unlink } from "node:fs/promises";
 
-const [action, socket, durable, ...rest] = process.argv.slice(2);
-const message = rest.join(" ");
+const [action, socket, durable, messageFile] = process.argv.slice(2);
 
 function connect(path) {
   let buf = "";
@@ -68,12 +71,17 @@ function connect(path) {
 }
 
 async function main() {
+  let message = "";
+  if (action === "say" && messageFile) {
+    try { message = await Bun.file(messageFile).text(); } finally { await unlink(messageFile).catch(() => {}); }
+  }
   if (!["say", "stop"].includes(action) || !socket || !durable || (action === "say" && !message.trim())) {
-    throw new Error("usage: omo-link.js say <socket> <durableSessionId> <message> | stop <socket> <durableSessionId>");
+    throw new Error("usage: omo-link.js say <socket> <durableSessionId> <messageFile> | stop <socket> <durableSessionId>");
   }
   const link = connect(socket);
   try {
-    const { sessions = [] } = await link.request({ type: "list_sessions", include_workers: true });
+    const { sessions } = await link.request({ type: "list_sessions", include_workers: true });
+    if (!Array.isArray(sessions)) throw new Error("OmO's session host answered list_sessions in an unknown shape: has OmO changed version?");
     const row = sessions.find((s) => s.durableSessionId === durable);
     if (!row) throw new Error("this sub-agent is no longer running on its host");
     await link.request({ type: "attach_session", sessionId: row.sessionId, durableSessionId: durable, expectedHostInstance: row.hostInstanceId });
