@@ -55,7 +55,10 @@ const viewOf = () => (shared("agents.view") === "cards" ? "cards" : "tiles");
 const partyOf = (a) => shared(OMO)?.[a.address] ?? [];
 const PARTY_STATUS = { running: "working", blocked: "blocked", completed: "done", failed: "fainted", cancelled: "fainted", lost: "fainted", killed: "fainted" };
 const partyStatus = (c) => PARTY_STATUS[c.status] ?? "idle";
-const partyWord = (c) => ({ working: "WORKING", blocked: "NEEDS YOU", done: "DONE", fainted: "FAINTED" })[partyStatus(c)] ?? (c.status === "queued" ? "QUEUED" : c.status === "interrupted" ? "STOPPED" : "WAITING");
+const partyWord = (c) => {
+  const w = ({ working: "WORKING", blocked: "NEEDS YOU", done: "DONE", fainted: "FAINTED" })[partyStatus(c)] ?? (c.status === "queued" ? "QUEUED" : c.status === "interrupted" ? "STOPPED" : "WAITING");
+  return c.kind ? `${w} (${c.kind})` : w;
+};
 const sprite = (id, size) => image(`mods/pokedex-agents/pokemon/${id}.png`).w(size).h(size).flex_none();
 
 // A sub-agent's entry shows on the Pokedex screen (pokedex-subagents in `subagent-screen`), one at a time.
@@ -72,13 +75,18 @@ function openEntry(c, trainer) {
 
 // Sub-agents an agent started with `hc run`, whatever the harness (agy, Claude Code, Codex, OmO...):
 // Herdr knows them as terminals with a `parent`. They join the party beside OmO's own task children.
-const HC_STATUS = { working: "running", blocked: "blocked" };
+// Their status is their own OSC 7501 report: the state word, plus kind/msg/title/progress in `report`.
+const HC_STATUS = { working: "running", blocked: "blocked", done: "completed", error: "failed" };
 function hcParty(all, addr, listed, level = 0) {
   return all.filter((k) => k.parent === addr && k.state === "live").flatMap((k) => {
     const role = k.template || k.program?.key || null;
     const species = speciesOf(role);
+    const state = listed.get(k.address) ?? k.status;
+    const r = k.report ?? {};
+    const kind = state === "blocked" ? r.kind ?? null : null;
     const member = { id: k.address, terminal: k.address, name: k.name || k.template || k.program?.name || k.address,
-      role, species, speciesName: nameOf(species), status: HC_STATUS[kidStatus(k, listed)] ?? "idle", done: false, level };
+      role, species, speciesName: nameOf(species), status: HC_STATUS[state] ?? "idle", kind, progress: r.progress ?? null,
+      summary: [r.title, r.msg].filter(Boolean).join(" \u00b7 ") || null, done: false, level };
     return [member, ...hcParty(all, k.address, listed, level + 1)];
   });
 }
@@ -842,11 +850,11 @@ export default class Agents extends View {
       .when(party.some((c) => partyStatus(c) === "working"), (el) => el.loop("opacity", { from: 0.6, to: 1, period: 900 }));
 
     // A tile's unfinished sub-agents at a glance, most urgent first: the Poke Ball keeps the full party.
-    const GLANCE_ORDER = { blocked: 0, working: 1 };
+    const GLANCE_ORDER = { blocked: 0, fainted: 0, working: 1, done: 2 };
     const activeParty = (party) => party.filter((c) => !c.done)
       .sort((x, y) => (GLANCE_ORDER[partyStatus(x)] ?? 2) - (GLANCE_ORDER[partyStatus(y)] ?? 2));
     // They sit as an overlapping stack of round portraits in the sprite bay's corner, so the partner keeps its size.
-    const GLANCE_RING = { blocked: LED_RED, working: LED_AMBER };
+    const GLANCE_RING = { blocked: LED_RED, fainted: LED_RED, working: LED_AMBER, done: LED_GREEN };
     const partyStack = (a, active, size, max = 3) => {
       const shown = active.length > max ? active.slice(0, max - 1) : active;
       const more = active.length - shown.length;
@@ -1041,7 +1049,7 @@ export default class Agents extends View {
           .child(div().relative().flex_none().child(projectIcon(a.space_name, 74))
             .when(a.status === "working", (el) => el.loop("top", { from: 0, to: -3, period: 1000 }))
             .when(a.status === "blocked", (el) => el.loop("opacity", { from: 0.55, to: 1, period: 800 })))
-          .when(active.length > 0, (el) => el.child(partyStack(a, active, 20))))
+          .when(active.length > 0, (el) => el.child(partyStack(a, active, 20, 4))))
         // Nameplate strip along bottom edge
         .child(h_flex().w_full().h(17).px(4).justify_center().items_center()
           .bg(on ? SCREEN : LCD_STRIP).border_t(1).border_color(on ? SCREEN : SCREEN + "2a")

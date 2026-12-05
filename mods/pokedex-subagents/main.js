@@ -52,7 +52,7 @@ const STATUS = {
 };
 const DONE = new Set(["completed", "failed", "cancelled", "lost", "killed"]);
 // A terminal sub-agent's plain Herdr status, in the task-record words STATUS knows.
-const TERM_STATUS = { working: "running", blocked: "blocked", error: "blocked" };
+const TERM_STATUS = { working: "running", blocked: "blocked", done: "completed", error: "failed" };
 const SCREEN_LINES = 60;
 const LOG_BYTES = 262144;
 const LOG_ITEMS = 80;
@@ -144,8 +144,13 @@ export default class SubAgentEntry extends View {
     if (member?.terminal) {
       const t = terminals().find((x) => x.address === member.terminal && x.state === "live");
       if (!t) return null;
+      // Its own OSC 7501 report: the state word in `status`, the rest (kind, msg, title, progress) in `report`.
+      const r = t.report ?? {};
       this.entry = { ...member, id: t.address, status: TERM_STATUS[t.status] ?? "idle", depth: (member.level ?? 0) + 1,
-        summary: `Terminal ${t.address}${t.cwd ? ` \u00b7 ${t.cwd}` : ""}` };
+        kind: t.status === "blocked" ? r.kind ?? null : null, progress: r.progress ?? null, model: r.app ?? null,
+        error: t.status === "error" ? r.msg ?? null : null,
+        summary: [r.title, r.msg].filter(Boolean).join(" \u00b7 ") || null,
+        orders: `Terminal ${t.address}${t.cwd ? ` \u00b7 ${t.cwd}` : ""}` };
       return this.entry;
     }
     const all = shared(OMO) ?? {};
@@ -287,6 +292,7 @@ export default class SubAgentEntry extends View {
   }
 
   word(e) {
+    if (e.kind) return [`NEEDS YOU \u00b7 ${e.kind.toUpperCase()}`, C.red];
     if (!DONE.has(e.status) && this.log.state === "waiting_background") return ["WAITING ON A MOVE", C.amber];
     return STATUS[e.status] ?? ["WAITING", C.muted];
   }
@@ -295,7 +301,7 @@ export default class SubAgentEntry extends View {
     const now = Date.now();
     return [
       ["TIME", e.startedAt ? duration((e.endedAt ?? now) - e.startedAt) : "\u2014"],
-      ["MOVES", e.terminal ? "\u2014" : String(e.stats?.tool_calls ?? this.log.items.filter((i) => i.kind === "move").length)],
+      e.terminal ? ["PROGRESS", e.progress != null ? `${e.progress}%` : "\u2014"] : ["MOVES", String(e.stats?.tool_calls ?? this.log.items.filter((i) => i.kind === "move").length)],
       ["DEPTH", String(e.depth ?? 1)],
     ];
   }
@@ -418,8 +424,8 @@ export default class SubAgentEntry extends View {
     const note = div().flex_none().truncate().text_size(11.5).text_color(this.note?.tone ?? C.dim)
       .child(this.note?.text ?? (gone ? "Back in its Pok\u00e9 Ball: it left the party. This entry shows what was last seen."
         : e?.error && DONE.has(e.status) ? `Fainted: ${e.error}`
-        : e && DONE.has(e.status) ? "Finished sub-agents leave the party after 10 minutes."
         : e?.terminal ? "SAY types into its terminal (hc send); STOP presses its stop key (hc interrupt)."
+        : e && DONE.has(e.status) ? "Finished sub-agents leave the party after 10 minutes."
         : e?.inProcess ? "It runs inside its trainer's session: SAY and STOP need a sub-agent with its own session host."
         : "Messages reach it as if you typed in its own session."));
 
