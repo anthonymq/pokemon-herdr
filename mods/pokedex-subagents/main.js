@@ -13,6 +13,7 @@ import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, ScrollHandle } from "gpui-base";
 import { shared, setShared, run, exec, hc, appHome, home, writeTextFile, checking, agents, terminals, settings } from "herdr";
 import { unlink } from "fs/promises";
+import { TranscriptLog, LOG_ITEMS, oneLine } from "./fieldlog.js";
 
 // Mods can't import each other: keep OMO, LANES, DONE and duration() in step with pokedex-agents (omo.js, lanes.js, main.js).
 const OMO = "pokedex.omo";
@@ -59,13 +60,12 @@ const STATUS = {
   cancelled: ["FAINTED", C.red],
   lost: ["FAINTED", C.red],
   killed: ["FAINTED", C.red],
+  error: ["FAINTED", C.red],
 };
-const DONE = new Set(["completed", "failed", "cancelled", "lost", "killed"]);
+const DONE = new Set(["completed", "failed", "cancelled", "lost", "killed", "error"]);
 // A terminal sub-agent's plain Herdr status, in the task-record words STATUS knows.
 const TERM_STATUS = { working: "running", blocked: "blocked", done: "completed", error: "failed" };
 const SCREEN_LINES = 60;
-const LOG_BYTES = 262144;
-const LOG_ITEMS = 80;
 const COMPACT = 760;
 
 function duration(ms) {
@@ -76,49 +76,9 @@ function duration(ms) {
   return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
 }
 
-const oneLine = (text, max = 220) => {
-  const s = String(text ?? "").replace(/\s+/g, " ").trim();
-  return s.length > max ? `${s.slice(0, max - 1)}\u2026` : s;
-};
 
 // herdr-orch answers with one JSON line: on stdout, or on stderr when it fails.
 const answerOf = (r) => { try { return JSON.parse((r.code === 0 ? r.stdout : r.stderr).trim().split("\n").pop()); } catch { return null; } };
-
-// Herdr's mod runtime has no TextEncoder: count a string's UTF-8 bytes by hand.
-function utf8Bytes(text) {
-  let n = 0;
-  for (const ch of text) {
-    const c = ch.codePointAt(0);
-    n += c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
-  }
-  return n;
-}
-
-// The transcript's tail as field-log items: orders and messages, what it said, the moves it made.
-function fieldLog(text) {
-  const items = [];
-  let state = null;
-  const lines = text.split("\n");
-  // A full tail starts mid-line (and maybe mid-character): drop that first piece.
-  const cut = utf8Bytes(text) >= LOG_BYTES - 4;
-  for (const line of lines.slice(cut ? 1 : 0)) {
-    let e;
-    try { e = JSON.parse(line); } catch { continue; }
-    if (e.type === "custom" && e.customType === "session-lifecycle") state = e.data?.state ?? state;
-    if (e.type !== "message" || !e.message) continue;
-    const { role, content } = e.message;
-    const parts = Array.isArray(content) ? content : [{ type: "text", text: content }];
-    for (const p of parts) {
-      if (role === "user" && p.type === "text" && p.text?.trim()) items.push({ kind: "order", text: oneLine(p.text, 400) });
-      else if (role === "assistant" && p.type === "text" && p.text?.trim()) items.push({ kind: "said", text: oneLine(p.text, 400) });
-      else if (role === "assistant" && p.type === "toolCall") {
-        const a = p.arguments ?? {};
-        items.push({ kind: "move", name: p.name || "move", text: oneLine(a.summary ?? a.command ?? a.description ?? a.path ?? a.file_path ?? a.query ?? "", 160) });
-      } else if (role === "toolResult" && e.message.isError) items.push({ kind: "miss", text: oneLine(p.text, 160) });
-    }
-  }
-  return { items: items.slice(-LOG_ITEMS), state };
-}
 
 // A terminal sub-agent's field log: the tail of its screen, as `hc read` prints it.
 function screenLog(text) {
@@ -132,6 +92,7 @@ export default class SubAgentEntry extends View {
     this.entry = null;
     this.lastSeq = null;
     this.log = { items: [], state: null };
+    this.transcript = null;
     this.note = null;
     this.sending = false;
     this.revived = null;
@@ -154,6 +115,7 @@ export default class SubAgentEntry extends View {
     this.lastSeq = req.seq;
     this.entry = null;
     this.log = { items: [], state: null };
+    this.transcript = null;
     this.note = null;
     this.revived = null;
     this.input.set_value("");
@@ -198,11 +160,18 @@ export default class SubAgentEntry extends View {
     if (!e?.transcript && !e?.terminal) return;
     const seq = this.lastSeq;
     try {
-      const r = e.terminal
-        ? await hc(["read", e.terminal, "--lines", String(SCREEN_LINES)])
-        : await exec("tail", ["-c", String(LOG_BYTES), e.transcript], { timeout: 5000 });
-      if (r.code !== 0 || seq !== this.lastSeq) return;
-      const next = e.terminal ? screenLog(r.stdout) : fieldLog(r.stdout);
+      let next;
+      if (e.terminal) {
+        const r = await hc(["read", e.terminal, "--lines", String(SCREEN_LINES)]);
+        if (r.code !== 0 || seq !== this.lastSeq) return;
+        next = screenLog(r.stdout);
+      } else {
+        if (this.transcript?.path !== e.transcript) this.transcript = new TranscriptLog(e.transcript, exec, e.orders);
+        const log = this.transcript;
+        if (!(await log.read()) && this.log.items.length) return;
+        if (seq !== this.lastSeq) return;
+        next = { items: [...log.items], state: log.state };
+      }
       const grew = next.items.length !== this.log.items.length || JSON.stringify(next.items.at(-1)) !== JSON.stringify(this.log.items.at(-1));
       // Follow new items only when the log is already at its end: someone reading back stays put.
       const atEnd = this.scroll.offset().y + this.scroll.viewport_size().height >= this.scroll.content_size().height - 1;
@@ -437,17 +406,25 @@ export default class SubAgentEntry extends View {
       .child(v_flex().id("subagent-sheet").flex_1().min_w(0).max_h(132).overflow_y_scrollbar().child(this.sheet(e)));
   }
 
+  // The log, closed by how an OmO sub-agent ended once it has.
+  logItems(e) {
+    if (!e || e.terminal || !DONE.has(e.status)) return this.log.items;
+    const ok = e.status === "completed";
+    return [...this.log.items, { kind: "end", ok, text: ok ? "Finished its orders." : oneLine(e.error ?? `Ended: ${e.status}`, 400) }];
+  }
+
   logItem(item, i) {
     if (item.kind === "line") {
       return div().id(`log-${i}`).flex_none().font_family("JetBrains Mono").text_size(11.5).line_height("16px")
         .text_color(C.muted).child(item.text || "\u00a0");
     }
-    const tag = { order: ["ORDER", C.lcd, C.ink], said: ["SAID", C.raised, C.cream], move: ["MOVE", C.panel, C.cyan], miss: ["MISS", C.crimson, C.cream] }[item.kind];
+    const tag = { order: ["ORDER", C.lcd, C.ink], said: ["SAID", C.raised, C.cream], move: ["MOVE", C.panel, C.cyan], miss: ["MISS", C.crimson, C.cream],
+      end: [item.ok ? "DONE" : "FAINTED", item.ok ? C.green : C.crimson, item.ok ? C.ink : C.cream] }[item.kind];
     return h_flex().id(`log-${i}`).flex_none().gap(8).items_start().py(3)
       .child(div().mt(1).child(this.pill(tag[0], tag[1], tag[2])))
       .when(item.kind === "move", (el) => el.child(div().flex_none().mt(1).font_family(PIXEL).text_size(11).line_height("14px").text_color(C.cyan).child(item.name.toUpperCase())))
       .child(div().flex_1().min_w(0).text_size(12).line_height("16px")
-        .text_color(item.kind === "said" ? C.cream : item.kind === "order" ? C.lcd : C.muted).child(item.text));
+        .text_color(item.kind === "said" || item.kind === "end" ? C.cream : item.kind === "order" ? C.lcd : C.muted).child(item.text));
   }
 
   render(cx) {
@@ -520,8 +497,8 @@ export default class SubAgentEntry extends View {
       .child(this.section("FIELD LOG", div().flex_none().font_family(PIXEL).text_size(10).line_height("10px").text_color(C.dim).child(String(this.log.items.length))))
       .child(v_flex().id("field-log").flex_1().min_h(0).px(10).py(6).rounded(6).bg(C.screenDeep).border_1().border_color(C.lineSoft)
         .overflow_y_scrollbar().track_scroll(this.scroll)
-        .when(!this.log.items.length, (el) => el.child(div().py(6).text_size(12).text_color(C.dim).child("Nothing in the log yet.")))
-        .children(this.log.items.map((item, i) => this.logItem(item, i))))
+        .when(!this.logItems(e).length, (el) => el.child(div().py(6).text_size(12).text_color(C.dim).child("Nothing in the log yet.")))
+        .children(this.logItems(e).map((item, i) => this.logItem(item, i))))
       .child(talk)
       .child(note);
 

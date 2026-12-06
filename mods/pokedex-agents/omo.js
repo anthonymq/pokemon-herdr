@@ -13,7 +13,7 @@ import { nameOf } from "./game.js";
 export const OMO = "pokedex.omo";
 // A finished child stays in the deck this long, so its result can still be read.
 export const GRACE_MS = 10 * 60000;
-const DONE = new Set(["completed", "failed", "cancelled", "lost", "killed"]);
+const DONE = new Set(["completed", "failed", "cancelled", "lost", "killed", "error"]);
 // Records of children finished long ago are re-read this rarely (a task_send can revive one), and
 // not at all once they are a day old: OmO never prunes its stores, so they only grow.
 const OLD_EVERY_MS = 10 * 60000;

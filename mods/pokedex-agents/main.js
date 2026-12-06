@@ -55,7 +55,7 @@ const viewOf = () => (shared("agents.view") === "cards" ? "cards" : "tiles");
 
 // OmO sub-agents (see omo.js): each shows as the Pokemon of its role, out of its Poke Ball.
 const partyOf = (a) => shared(OMO)?.[a.address] ?? [];
-const PARTY_STATUS = { running: "working", blocked: "blocked", completed: "done", failed: "fainted", cancelled: "fainted", lost: "fainted", killed: "fainted" };
+const PARTY_STATUS = { running: "working", blocked: "blocked", completed: "done", failed: "fainted", cancelled: "fainted", lost: "fainted", killed: "fainted", error: "fainted" };
 const partyStatus = (c) => PARTY_STATUS[c.status] ?? "idle";
 const partyWord = (c) => {
   if (c.lost) return "LOST";
