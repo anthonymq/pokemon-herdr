@@ -84,13 +84,23 @@ const oneLine = (text, max = 220) => {
 // herdr-orch answers with one JSON line: on stdout, or on stderr when it fails.
 const answerOf = (r) => { try { return JSON.parse((r.code === 0 ? r.stdout : r.stderr).trim().split("\n").pop()); } catch { return null; } };
 
+// Herdr's mod runtime has no TextEncoder: count a string's UTF-8 bytes by hand.
+function utf8Bytes(text) {
+  let n = 0;
+  for (const ch of text) {
+    const c = ch.codePointAt(0);
+    n += c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
+  }
+  return n;
+}
+
 // The transcript's tail as field-log items: orders and messages, what it said, the moves it made.
 function fieldLog(text) {
   const items = [];
   let state = null;
   const lines = text.split("\n");
   // A full tail starts mid-line (and maybe mid-character): drop that first piece.
-  const cut = new TextEncoder().encode(text).length >= LOG_BYTES - 4;
+  const cut = utf8Bytes(text) >= LOG_BYTES - 4;
   for (const line of lines.slice(cut ? 1 : 0)) {
     let e;
     try { e = JSON.parse(line); } catch { continue; }
