@@ -48,7 +48,7 @@ const agentDir = () => `${home()}/.omo/agent`;
 const parse = (text) => { try { return text ? JSON.parse(text) : null; } catch { return null; } };
 const at = (iso) => (iso ? Date.parse(iso) || null : null);
 
-function entry(rec, transcript) {
+function entry(rec, transcript, taskLog = null) {
   const role = rec.subagent_type ?? rec.agent_type ?? rec.category ?? null;
   const species = speciesOf(role);
   return {
@@ -74,6 +74,7 @@ function entry(rec, transcript) {
     socket: rec.host_session?.socket ?? null,
     inProcess: rec.execution_mode === "in-process",
     transcript,
+    taskLog,
   };
 }
 
@@ -136,7 +137,7 @@ export class OmoParty {
         const endedAt = at(rec.terminal_at) ?? 0;
         // A child out of its grace period keeps only what decides when to look at it again.
         if (DONE.has(rec.status) && now - endedAt > GRACE_MS) this.records.set(path, { old: true, endedAt, readAt: now });
-        else this.records.set(path, { entry: entry(rec, await transcriptOf(rec, store)), readAt: now });
+        else this.records.set(path, { entry: entry(rec, await transcriptOf(rec, store), `${store}/logs/${rec.task_id}.jsonl`), readAt: now });
       }
     }
     for (const path of this.records.keys()) if (!seen.has(path)) this.records.delete(path);

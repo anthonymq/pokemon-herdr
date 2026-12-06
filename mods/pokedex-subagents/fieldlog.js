@@ -29,7 +29,12 @@ const same = (a, b) => oneLine(a, 120) === oneLine(b, 120);
 
 export class TranscriptLog {
   // `orders`: what the entry already shows as the sub-agent's orders; the log doesn't repeat them.
-  constructor(path, exec, orders = null) {
+  // `taskLog`: OmO's own log for the task, where a failure before the first turn (no credentials, every
+  // fallback model refused) is recorded while the transcript stays empty and the task still says running.
+  constructor(path, exec, orders = null, taskLog = null) {
+    this.taskLog = taskLog;
+    this.failures = new Set();
+    this.stuck = false;
     this.path = path;
     this.exec = exec;
     this.orders = orders;
@@ -40,7 +45,7 @@ export class TranscriptLog {
   }
 
   async read() {
-    const before = this.items.length + (this.items.at(-1)?.text ?? "") + this.state;
+    const before = this.items.length + (this.items.at(-1)?.text ?? "") + this.state + this.stuck;
     if (this.offset == null) {
       // The size first, so the incremental reads start exactly where this one stopped.
       const r = await this.exec("sh", ["-c", 'n=$(wc -c < "$1" | tr -d " "); echo "$n"; head -c "$n" "$1" | grep -E "$2" | tail -n "$3"',
@@ -60,8 +65,24 @@ export class TranscriptLog {
         for (const line of whole.split("\n")) this.take(line);
       }
     }
+    if (this.taskLog) await this.readTaskLog();
     if (this.items.length > LOG_ITEMS) this.items = this.items.slice(-LOG_ITEMS);
-    return before !== this.items.length + (this.items.at(-1)?.text ?? "") + this.state;
+    return before !== this.items.length + (this.items.at(-1)?.text ?? "") + this.state + this.stuck;
+  }
+
+  async readTaskLog() {
+    const r = await this.exec("tail", ["-n", "100", this.taskLog], { timeout: 5000 });
+    if (r.code !== 0) return;
+    for (const line of r.stdout.split("\n")) {
+      let e;
+      try { e = JSON.parse(line); } catch { continue; }
+      const p = e.payload ?? {};
+      const text = e.type === "child_error" ? p.message : e.type === "retry_fallback_exhausted" ? `Every fallback model failed: ${p.last_error ?? ""}` : null;
+      if (e.type === "retry_fallback_exhausted") this.stuck = true;
+      if (!text || this.failures.has(text)) continue;
+      this.failures.add(text);
+      this.items.push({ kind: "miss", text: oneLine(text, 300) });
+    }
   }
 
   take(line) {

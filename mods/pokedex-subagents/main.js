@@ -166,11 +166,11 @@ export default class SubAgentEntry extends View {
         if (r.code !== 0 || seq !== this.lastSeq) return;
         next = screenLog(r.stdout);
       } else {
-        if (this.transcript?.path !== e.transcript) this.transcript = new TranscriptLog(e.transcript, exec, e.orders);
+        if (this.transcript?.path !== e.transcript) this.transcript = new TranscriptLog(e.transcript, exec, e.orders, e.taskLog);
         const log = this.transcript;
         if (!(await log.read()) && this.log.items.length) return;
         if (seq !== this.lastSeq) return;
-        next = { items: [...log.items], state: log.state };
+        next = { items: [...log.items], state: log.state, stuck: log.stuck };
       }
       const grew = next.items.length !== this.log.items.length || JSON.stringify(next.items.at(-1)) !== JSON.stringify(this.log.items.at(-1));
       // Follow new items only when the log is already at its end: someone reading back stays put.
@@ -343,6 +343,7 @@ export default class SubAgentEntry extends View {
   word(e) {
     if (e.lost) return ["LOST", C.red];
     if (e.kind) return [`NEEDS YOU \u00b7 ${e.kind.toUpperCase()}`, C.red];
+    if (!DONE.has(e.status) && this.log.stuck) return ["STUCK \u00b7 NO MODEL", C.red];
     if (!DONE.has(e.status) && this.log.state === "waiting_background") return ["WAITING ON A MOVE", C.amber];
     return STATUS[e.status] ?? ["WAITING", C.muted];
   }
