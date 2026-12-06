@@ -77,6 +77,14 @@ function duration(ms) {
 }
 
 
+// Why herdr-orch refused a relaunch, in the words the entry shows; other codes are shown as they came.
+const REVIVE_REFUSED = {
+  SESSION_ISOLATION: "Can't revive it from here: it worked in the shared repo checkout, where resuming its last session could pick up another lane's. Its orchestrator has to relaunch it with an explicit session (herdr-orch relaunch --cmd).",
+  RELAUNCH_PENDING: "A relaunch of this lane is already under way: wait for it to report.",
+  NOT_LOST: "It isn't lost any more: nothing to revive.",
+  NO_RESUME: "Its agent has no known resume command: its orchestrator has to relaunch it with herdr-orch relaunch --cmd.",
+};
+
 // herdr-orch answers with one JSON line: on stdout, or on stderr when it fails.
 const answerOf = (r) => { try { return JSON.parse((r.code === 0 ? r.stdout : r.stderr).trim().split("\n").pop()); } catch { return null; } };
 
@@ -232,7 +240,7 @@ export default class SubAgentEntry extends View {
           }
         } else {
           const error = answer?.error;
-          note = { text: `Revive failed: ${error ? `${error.code} \u00b7 ${error.message}` : oneLine(r.stderr || r.stdout) || `exit ${r.code}`}`, tone: C.red };
+          note = { text: REVIVE_REFUSED[error?.code] ?? `Revive failed: ${error ? `${error.code} \u00b7 ${error.message}` : oneLine(r.stderr || r.stdout) || `exit ${r.code}`}`, tone: C.red };
         }
       } catch (error) {
         note = { text: `Revive failed: ${error}`, tone: C.red };
