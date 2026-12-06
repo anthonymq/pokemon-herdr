@@ -6,14 +6,24 @@
 // child through omo-link.js: SAY sends a message (a steer while it works, a prompt when it waits), STOP
 // ends its turn. A sub-agent started with `hc run` (any harness) comes with REQ.member instead: its field log
 // is its terminal's screen (`hc read`), SAY types into it (`hc send`) and STOP presses its stop key
-// (`hc interrupt`).
+// (`hc interrupt`). A herdr-neon-ulw lane comes with REQ.member.lane; shared "pokedex.lanes" (see
+// pokedex-agents/lanes.js) tells about the ones terminals() can't describe. A lane the core lost stays
+// readable here, fainted, with REVIVE: the skill's own `herdr-orch.mjs relaunch` for that lane.
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, ScrollHandle } from "gpui-base";
-import { shared, run, exec, hc, appHome, home, writeTextFile, checking, agents, terminals, settings } from "herdr";
+import { shared, setShared, run, exec, hc, appHome, home, writeTextFile, checking, agents, terminals, settings } from "herdr";
 import { unlink } from "fs/promises";
 
-// Mods can't import each other: keep OMO, DONE and duration() in step with pokedex-agents (omo.js, main.js).
+// Mods can't import each other: keep OMO, LANES, DONE and duration() in step with pokedex-agents (omo.js, lanes.js, main.js).
 const OMO = "pokedex.omo";
+// terminal -> { slug, lane, root, parent, machine, live, lost, report, ... }.
+const LANES = "pokedex.lanes";
+const orchScript = () => `${home()}/.gemini/config/skills/herdr-neon-ulw/scripts/herdr-orch.mjs`;
+// A relaunch can wait on an agent booting.
+const REVIVE_TIMEOUT_MS = 180000;
+// How long a revived lane is taken as back while pokedex-agents' last answer still calls it lost: it asks
+// again every 10 s.
+const REVIVED_MS = 20000;
 const REQ = "pokedex.subagent.req";
 const PIXEL = "PxPlus IBM VGA 8x16";
 const ART = "mods/pokedex-console/art";
@@ -71,6 +81,9 @@ const oneLine = (text, max = 220) => {
   return s.length > max ? `${s.slice(0, max - 1)}\u2026` : s;
 };
 
+// herdr-orch answers with one JSON line: on stdout, or on stderr when it fails.
+const answerOf = (r) => { try { return JSON.parse((r.code === 0 ? r.stdout : r.stderr).trim().split("\n").pop()); } catch { return null; } };
+
 // The transcript's tail as field-log items: orders and messages, what it said, the moves it made.
 function fieldLog(text) {
   const items = [];
@@ -111,6 +124,7 @@ export default class SubAgentEntry extends View {
     this.log = { items: [], state: null };
     this.note = null;
     this.sending = false;
+    this.revived = null;
     this.handle = cx.focus_handle();
     this.scroll = ScrollHandle.new();
     this.input = InputState.new({ placeholder: "Say something to this Pok\u00e9mon\u2026" });
@@ -131,6 +145,7 @@ export default class SubAgentEntry extends View {
     this.entry = null;
     this.log = { items: [], state: null };
     this.note = null;
+    this.revived = null;
     this.input.set_value("");
     cx.spawn(async (cx) => {
       this.input.focus();
@@ -143,14 +158,22 @@ export default class SubAgentEntry extends View {
     if (!task) return null;
     if (member?.terminal) {
       const t = terminals().find((x) => x.address === member.terminal && x.state === "live");
-      if (!t) return null;
+      const far = this.lane(member.terminal);
+      const lost = Boolean(far?.lost);
+      const live = Boolean(t || far?.live);
+      if (!live && !lost) return null;
       // Its own OSC 7501 report: the state word in `status`, the rest (kind, msg, title, progress) in `report`.
-      const r = t.report ?? {};
-      this.entry = { ...member, id: t.address, status: TERM_STATUS[t.status] ?? "idle", depth: (member.level ?? 0) + 1,
-        kind: t.status === "blocked" ? r.kind ?? null : null, progress: r.progress ?? null, model: r.app ?? null,
-        error: t.status === "error" ? r.msg ?? null : null,
-        summary: [r.title, r.msg].filter(Boolean).join(" \u00b7 ") || null,
-        orders: `Terminal ${t.address}${t.cwd ? ` \u00b7 ${t.cwd}` : ""}` };
+      // terminals() has it, or herdr-orch's status for a lane Herdr doesn't list. A lost lane has none left:
+      // its program is gone, even when a kept shell answers at its address.
+      const r = (lost ? null : t ? t.report : far.report) ?? {};
+      const state = lost ? null : t ? t.status : far.report?.state ?? null;
+      const lane = far ?? member.lane ?? null;
+      this.entry = { ...member, id: member.terminal, status: lost ? "failed" : TERM_STATUS[state] ?? "idle", depth: (member.level ?? 0) + 1,
+        lost, live, done: !live, kind: state === "blocked" ? r.kind ?? null : null, progress: r.progress ?? null, model: r.app ?? lane?.family ?? null,
+        error: state === "error" ? r.msg ?? null : null,
+        summary: lost ? "The core lost this lane: a reboot, a core restart or a signal ended its program." : [r.title, r.msg].filter(Boolean).join(" \u00b7 ") || null,
+        orders: [lane ? `Run ${lane.slug} \u00b7 lane ${lane.lane}${lane.dispatch ? ` \u00b7 ${lane.dispatch}` : ""}` : null,
+          `Terminal ${member.terminal}`, t?.cwd ?? far?.cwd ?? null].filter(Boolean).join(" \u00b7 ") };
       return this.entry;
     }
     const all = shared(OMO) ?? {};
@@ -192,7 +215,54 @@ export default class SubAgentEntry extends View {
   // The live entry while SAY and STOP may act on it: a live terminal, or running on its own session host.
   talkable() {
     const e = this.current();
-    return e?.terminal || (e?.socket && e.session && !DONE.has(e.status)) ? e : null;
+    if (e?.terminal) return e.live && !e.lost ? e : null;
+    return e?.socket && e.session && !DONE.has(e.status) ? e : null;
+  }
+
+  // What pokedex-agents published about a lane: herdr-orch's own answer. A lane REVIVE just brought back
+  // isn't lost any more, whatever the last answer said.
+  lane(terminal) {
+    const l = shared(LANES)?.[terminal] ?? null;
+    return l?.lost && this.revived?.terminal === terminal && Date.now() < this.revived.until ? { ...l, lost: false } : l;
+  }
+
+  // REVIVE for a lane the core lost: the skill's own relaunch, in place when a kept shell holds the lane's
+  // address, else as a new dispatch in a new terminal. Its answer is shown as it came.
+  revive(cx) {
+    const e = this.current();
+    const lane = e?.lost ? this.lane(e.terminal) : null;
+    if (!lane || this.sending) return;
+    const seq = this.lastSeq;
+    this.sending = true;
+    this.note = { text: "Reviving\u2026", tone: C.muted };
+    cx.notify();
+    cx.spawn(async (cx) => {
+      let note;
+      try {
+        const r = await exec("node", [orchScript(), "relaunch", "--slug", lane.slug, "--lane", lane.lane, "--cwd", lane.root], { timeout: REVIVE_TIMEOUT_MS });
+        const answer = answerOf(r);
+        if (r.code === 0 && answer?.ok && answer.terminal) {
+          note = { text: `Revived (${answer.mode}): terminal ${answer.terminal}, dispatch ${answer.dispatchId}.`, tone: C.green };
+          this.revived = { terminal: answer.terminal, until: Date.now() + REVIVED_MS };
+          // A new dispatch runs in a new terminal: the entry follows the lane there.
+          const req = shared(REQ);
+          if (answer.terminal !== e.terminal && req?.seq === seq && req.member?.terminal === e.terminal) {
+            const next = { slug: lane.slug, lane: lane.lane, role: lane.role, family: lane.family, dispatch: answer.dispatchId, root: lane.root };
+            setShared(REQ, { ...req, task: answer.terminal, member: { ...req.member, terminal: answer.terminal, lane: next,
+              name: `${lane.slug} \u00b7 ${lane.lane} (${answer.dispatchId})` } });
+          }
+        } else {
+          const error = answer?.error;
+          note = { text: `Revive failed: ${error ? `${error.code} \u00b7 ${error.message}` : oneLine(r.stderr || r.stdout) || `exit ${r.code}`}`, tone: C.red };
+        }
+      } catch (error) {
+        note = { text: `Revive failed: ${error}`, tone: C.red };
+      }
+      this.sending = false;
+      if (seq === this.lastSeq) this.note = note;
+      await this.follow(cx);
+      cx.notify();
+    });
   }
 
   say(cx) {
@@ -292,6 +362,7 @@ export default class SubAgentEntry extends View {
   }
 
   word(e) {
+    if (e.lost) return ["LOST", C.red];
     if (e.kind) return [`NEEDS YOU \u00b7 ${e.kind.toUpperCase()}`, C.red];
     if (!DONE.has(e.status) && this.log.state === "waiting_background") return ["WAITING ON A MOVE", C.amber];
     return STATUS[e.status] ?? ["WAITING", C.muted];
@@ -332,7 +403,8 @@ export default class SubAgentEntry extends View {
         .child(div().font_family(PIXEL).text_size(19).line_height("20px").text_color(C.cream).child(e.name))
         .child(h_flex().gap(5).items_center().flex_wrap()
           .when(Boolean(e.role), (el) => el.child(this.pill(e.role.toUpperCase(), C.lcd, C.ink)))
-          .when(Boolean(e.model), (el) => el.child(this.pill(e.model, C.panel, C.muted)))))
+          .when(Boolean(e.model), (el) => el.child(this.pill(e.model, C.panel, C.muted)))
+          .when(Boolean(e.terminal?.includes("/")), (el) => el.child(this.pill(`ON ${e.terminal.split("/")[0].toUpperCase()}`, C.panel, C.cyan)))))
       .child(h_flex().gap(6).children(this.stats(e).map(([k, v]) => v_flex().flex_1().min_w(0).px(8).py(5).gap(3).rounded(5)
         .bg(C.panel).border_1().border_color(C.lineSoft)
         .child(div().font_family(PIXEL).text_size(9.5).line_height("10px").text_color(C.dim).child(k))
@@ -374,7 +446,8 @@ export default class SubAgentEntry extends View {
     const e = live ?? this.entry;
     const gone = Boolean(e) && !live;
     const canTalk = Boolean(this.talkable());
-    const why = e?.terminal ? "Its terminal is gone" : e?.inProcess ? "It runs inside its trainer's own session: read it here, talk to it through its trainer" : "It's no longer running";
+    const lost = Boolean(live?.lost);
+    const why = lost ? "It was lost: REVIVE relaunches it" : e?.terminal ? "Its terminal is gone" : e?.inProcess ? "It runs inside its trainer's own session: read it here, talk to it through its trainer" : "It's no longer running";
     const compact = this.width < COMPACT;
     const trainer = shared(REQ)?.trainer;
     const trainerName = agents().find((a) => a.address === trainer)?.space_name ?? "its trainer";
@@ -395,7 +468,7 @@ export default class SubAgentEntry extends View {
           .child(div().size(7).rounded(4).flex_none().bg(led).when(e?.status === "running", (el) => el.loop("opacity", { from: 0.35, to: 1, period: 900 })))
           .child(div().font_family(PIXEL).text_size(12).text_color(C.cream).child(gone ? "IN ITS BALL" : word))
           .when(Boolean(e?.startedAt), (el) => el.child(div().text_size(10.5).font_semibold().text_color(C.lcd).child(this.stats(e)[0][1]))))
-        .when(Boolean(e?.terminal) && !gone, (el) => el.child(this.softKey("entry-open", "OPEN", "Go to its terminal: its pane, or a peek", () => {
+        .when(Boolean(e?.terminal) && !gone && e.live, (el) => el.child(this.softKey("entry-open", "OPEN", "Go to its terminal: its pane, or a peek", () => {
           run("layout.select", { stack: "screen", child: "work-body" });
           if (agents().some((a) => a.address === e.terminal)) run("pane.focus", { terminal: e.terminal });
           else run("terminal.peek", { terminal: e.terminal });
@@ -419,10 +492,13 @@ export default class SubAgentEntry extends View {
       .child(this.softKey("entry-say", "SAY", canTalk ? "Send this message to the sub-agent (Enter)" : why,
         (_e, cx) => this.say(cx), { primary: true, off: !canTalk || this.sending }))
       .child(this.softKey("entry-stop", "STOP", canTalk ? "Stop its current turn; it stays in the party" : why,
-        (_e, cx) => this.stop(cx), { danger: true, off: !canTalk || this.sending }));
+        (_e, cx) => this.stop(cx), { danger: true, off: !canTalk || this.sending }))
+      .when(lost, (el) => el.child(this.softKey("entry-revive", "REVIVE", "Relaunch this lost lane with the skill's own herdr-orch relaunch",
+        (_e, cx) => this.revive(cx), { primary: true, off: this.sending })));
 
     const note = div().flex_none().truncate().text_size(11.5).text_color(this.note?.tone ?? C.dim)
       .child(this.note?.text ?? (gone ? "Back in its Pok\u00e9 Ball: it left the party. This entry shows what was last seen."
+        : lost ? "The core lost this lane (a reboot, a restart or a signal). REVIVE relaunches it where it stopped."
         : e?.error && DONE.has(e.status) ? `Fainted: ${e.error}`
         : e?.terminal ? "SAY types into its terminal (hc send); STOP presses its stop key (hc interrupt)."
         : e && DONE.has(e.status) ? "Finished sub-agents leave the party after 10 minutes."
