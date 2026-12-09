@@ -104,17 +104,17 @@ export function computeLayout(stageW, stageH, wide = true) {
   const H = Math.max(180, Number.isFinite(stageH) && stageH > 0 ? stageH : isWide ? 470 : 275);
 
   const wildSize = isWide
-    ? Math.round(clamp(Math.min(W * 0.46, H * 0.66), 256, 336) / 2) * 2
+    ? Math.round(clamp(Math.min(W * 0.46, H * 0.66), 256, 560) / 2) * 2
     : Math.round(clamp(Math.min(W * 0.52, H * 0.62), 156, 192) / 2) * 2;
   const leadSize = isWide
-    ? Math.round(clamp(Math.min(W * 0.38, H * 0.56), 216, 276) / 2) * 2
+    ? Math.round(clamp(Math.min(W * 0.38, H * 0.56), 216, 460) / 2) * 2
     : Math.round(clamp(Math.min(W * 0.40, H * 0.50), 124, 150) / 2) * 2;
 
   const wildPad = isWide
-    ? { w: Math.round(clamp(W * 0.42, 220, 300)), h: Math.round(clamp(H * 0.125, 48, 62)) }
+    ? { w: Math.round(clamp(W * 0.42, 220, 500)), h: Math.round(clamp(H * 0.125, 48, 100)) }
     : { w: Math.round(clamp(W * 0.46, 136, 168)), h: 28 };
   const leadPad = isWide
-    ? { w: Math.round(clamp(W * 0.44, 232, 316)), h: Math.round(clamp(H * 0.135, 52, 66)) }
+    ? { w: Math.round(clamp(W * 0.44, 232, 520)), h: Math.round(clamp(H * 0.135, 52, 104)) }
     : { w: Math.round(clamp(W * 0.46, 140, 174)), h: 30 };
 
   const wildAnchor = {
