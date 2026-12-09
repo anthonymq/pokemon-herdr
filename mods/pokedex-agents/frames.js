@@ -4,10 +4,13 @@
 import { View, div, image } from "gpui-kit";
 import { window } from "herdr";
 import { FRAMES } from "./anim.js";
+import { BACK_FRAMES } from "./anim-back.js";
 
 const TICK_MS = 40;
 
-export const animated = (id) => Boolean(FRAMES[id]);
+// `back`: the Pokemon seen from behind (pokemon/anim-back/, anim-back.js), as a trainer's own in battle.
+const set = (back) => (back ? { frames: BACK_FRAMES, dir: "anim-back" } : { frames: FRAMES, dir: "anim" });
+export const animated = (id, back = false) => Boolean(set(back).frames[id]);
 
 export class FrameSprite extends View {
   init(props, cx) {
@@ -24,7 +27,7 @@ export class FrameSprite extends View {
 
   // Which frame the clock is on: every copy of a species moves in step.
   index() {
-    const [n, ms] = FRAMES[this.p.id] ?? [1, 1000];
+    const [n, ms] = set(this.p.back).frames[this.p.id] ?? [1, 1000];
     return Math.floor(Date.now() / ms) % n;
   }
 
@@ -32,10 +35,11 @@ export class FrameSprite extends View {
   // center (anim.js): an animated Pokemon stands where, and as big as, its static self.
   render() {
     this.shown = this.index();
-    const { id, size } = this.p;
-    const [, , fill, feet, center] = FRAMES[id];
+    const { id, size, back } = this.p;
+    const { frames, dir } = set(back);
+    const [, , fill, feet, center] = frames[id];
     return div().w(size).h(size).flex_none().flex().flex_col().justify_end().items_center().pb(Math.round(size * feet))
-      .child(image(`mods/pokedex-agents/pokemon/anim/${id}/${this.shown}.png`).size(Math.round(size * fill)).flex_none()
+      .child(image(`mods/pokedex-agents/pokemon/${dir}/${id}/${this.shown}.png`).size(Math.round(size * fill)).flex_none()
         .relative().left(Math.round(size * center)));
   }
 }

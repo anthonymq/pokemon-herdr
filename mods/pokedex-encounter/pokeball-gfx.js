@@ -227,64 +227,8 @@ export function renderBackdropVector(stageW, stageH, wide, reticle) {
   }
 
   const layers = [];
-  const horizonY = stageH * (wide ? 0.505 : 0.49);
 
-  // Distant atmospheric sage mountain/hill silhouette ridge
-  const hillPts = [
-    [0, horizonY + 8],
-    [0, horizonY - stageH * 0.035],
-    [stageW * 0.11, horizonY - stageH * 0.095],
-    [stageW * 0.24, horizonY - stageH * 0.048],
-    [stageW * 0.38, horizonY - stageH * 0.078],
-    [stageW * 0.52, horizonY - stageH * 0.028],
-    [stageW * 0.67, horizonY - stageH * 0.088],
-    [stageW * 0.82, horizonY - stageH * 0.052],
-    [stageW * 0.93, horizonY - stageH * 0.072],
-    [stageW, horizonY - stageH * 0.032],
-    [stageW, horizonY + 8],
-  ];
-  layers.push(paintFill(hillPts, "#b9d792", 0.48));
-
-  // Layered swaying-feel tall grass tufts along the horizon
-  const tuftClusters = wide
-    ? [0.05, 0.13, 0.22, 0.34, 0.46, 0.84, 0.93]
-    : [0.08, 0.22, 0.42, 0.86, 0.95];
-
-  const bladeScale = wide ? 1 : 0.72;
-  for (let i = 0; i < tuftClusters.length; i++) {
-    const bx = stageW * tuftClusters[i];
-    const by = horizonY + 2;
-    const lean = (i % 2 === 0 ? 1 : -1) * 4.5 * bladeScale;
-    const h1 = (18 + (i % 3) * 5) * bladeScale;
-    const h2 = (14 + ((i + 1) % 3) * 4) * bladeScale;
-
-    // Back softer sage grass cluster (3 blades)
-    layers.push(paintFill([
-      [bx - 12 * bladeScale, by + 2],
-      [bx - 16 * bladeScale + lean, by - h2],
-      [bx - 6 * bladeScale, by - 3 * bladeScale],
-      [bx - 2 * bladeScale + lean * 1.2, by - h1],
-      [bx + 4 * bladeScale, by - 2 * bladeScale],
-      [bx + 12 * bladeScale + lean * 0.9, by - h2 * 0.92],
-      [bx + 14 * bladeScale, by + 2],
-    ], "#a1c476", 0.68));
-
-    // Crisp foreground accent blade
-    layers.push(paintFill([
-      [bx - 5 * bladeScale, by + 3],
-      [bx - 3 * bladeScale + lean * 1.4, by - h1 * 0.82],
-      [bx + 2 * bladeScale, by + 3],
-    ], "#87ad5c", 0.62));
-  }
-
-  // Subtle crisp horizon field divider
-  layers.push(paintStroke(
-    [[0, horizonY + 2], [stageW, horizonY + 2]],
-    1.5,
-    "#96b86e",
-    0.55
-  ));
-
+  // The scenery (scenery.js) draws the sky, horizon and grass; only the reticle is drawn here.
   // Subtle Silph OS tactical reticle behind the wild platform
   if (reticle && isFiniteNum(reticle.x) && isFiniteNum(reticle.y) && isFiniteNum(reticle.r)) {
     const rAlpha = clampAlpha(reticle.alpha ?? 0.24);

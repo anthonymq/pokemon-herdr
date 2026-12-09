@@ -9,6 +9,7 @@ import {
   renderPokeballVector,
   renderBattleVfx,
 } from "./pokeball-gfx.js";
+import { renderScenery, biomeOf, timeOfDay, padColors } from "./scenery.js";
 
 // Silph OS + Gen 1 Handheld Battle Arena palette
 export const C = {
@@ -120,7 +121,7 @@ function typePill(typeName) {
 }
 
 // L1: 3-tier perspective elliptical turf pad with crisp sage rims + dynamic grounded shadow
-function renderTurfPad(anchor, pad, spritePose, isIdle, shadowId, idlePeriodMs) {
+function renderTurfPad(anchor, pad, spritePose, isIdle, shadowId, idlePeriodMs, [rim, top, core]) {
   const cx = Math.round(anchor.x);
   const cy = Math.round(anchor.y);
   const w = Math.round(pad.w);
@@ -167,15 +168,15 @@ function renderTurfPad(anchor, pad, spritePose, isIdle, shadowId, idlePeriodMs) 
     .child(
       div().absolute().left(Math.round(cx - w / 2)).top(Math.round(cy - h / 2))
         .w(w).h(h).rounded_full()
-        .bg("#9ebf76").border(2).border_color("#17302648")
+        .bg(rim).border(2).border_color("#17302648")
         .flex().items_center().justify_center()
         // Tier 2: sunlit upper highlight ring
         .child(
-          div().w(midW).h(midH).rounded_full().bg("#b5d390")
+          div().w(midW).h(midH).rounded_full().bg(top)
             .border_t(1.5).border_color("#eaf7d588")
             .flex().items_center().justify_center()
             // Tier 3: deep turf core
-            .child(div().w(coreW).h(coreH).rounded_full().bg("#8db165"))
+            .child(div().w(coreW).h(coreH).rounded_full().bg(core))
         )
     )
     .when(Boolean(shadowEl), (el) => el.child(shadowEl));
@@ -513,6 +514,7 @@ export function renderBattleArena(ctx) {
     frame, aimArc, shown, ended, types,
     isLegendary, isShinyWild, lead, leadShiny,
     hoveredBall, wide, onStageResize,
+    wildAnim, leadAnim,
   } = ctx;
 
   if (!shown) return renderEmptyArena(wide);
@@ -552,10 +554,18 @@ export function renderBattleArena(ctx) {
   const leadTop = Math.round(leadCenterY - leadDraw / 2);
   const leadOpacity = clamp(leadPose.opacity ?? 1, 0, 1);
   const showLead = Boolean(lead) && leadPose.visible !== false && leadOpacity > 0.01;
-  const leadSpritePath = lead ? `mods/pokedex-agents/pokemon/${leadShiny ? "shiny/" : ""}${lead.id}.png` : "";
+  // The trainer's own Pokemon faces the wild one: seen from behind, as in the games.
+  const leadSpritePath = lead ? `mods/pokedex-agents/pokemon/back/${leadShiny ? "shiny/" : ""}${lead.id}.png` : "";
+  // Frame-by-frame sprites (main.js makes them at layout size) while a Pokemon stands at its own size;
+  // the static one takes over while a throw shrinks or flashes it.
+  const atRest = (scale) => Math.abs(scale - 1) < 0.02;
+  const wildSprite = wildAnim && atRest(wildScale) ? wildAnim : image(wildSpritePath).size(wildDraw).flex_none();
+  const leadSprite = leadAnim && atRest(leadScale) ? leadAnim : image(leadSpritePath).size(leadDraw).flex_none();
 
   // Vector layers from pokeball-gfx.js (each returns Element | null)
   const backdropVec = renderBackdropVector(stageW, stageH, wide, frame.vfx?.reticle ?? null);
+  const biome = biomeOf(types);
+  const pads = padColors(biome);
   const effectiveAimArc = (frame.aimArc && frame.aimArc.length > 0)
     ? frame.aimArc
     : (isIdle && hoveredBall && aimArc ? aimArc : []);
@@ -575,17 +585,17 @@ export function renderBattleArena(ctx) {
     .child(
       div().absolute().left(shakeDx).top(shakeDy).size_full()
         // === L0: Sage LCD Backdrop + Vector Horizon Grass & Silph OS Reticle ===
-        .child(image(`${ART}/battle-backdrop.svg`).absolute().inset_0().size_full())
+        .child(renderScenery({ W: stageW, H: stageH, wide, biome, time: timeOfDay() }))
         .when(Boolean(backdropVec), (el) => el.child(backdropVec))
 
         // === L1: 3-Tier Perspective Turf Pads + Dynamic Grounded Shadows ===
         .child(renderTurfPad(
           layout.wildAnchor, layout.wildPad, wildPose,
-          isIdle, "enc-wild-shadow", wildIdle.periodMs
+          isIdle, "enc-wild-shadow", wildIdle.periodMs, pads
         ))
         .when(Boolean(lead), (el) => el.child(renderTurfPad(
           layout.leadAnchor, layout.leadPad, leadPose,
-          isIdle, "enc-lead-shadow", leadIdlePeriod
+          isIdle, "enc-lead-shadow", leadIdlePeriod, pads
         )))
 
         // === L2: Commanding Hero-Scale Pokemon Sprites + Auras, Sparkles & Hit Flashes ===
@@ -606,7 +616,7 @@ export function renderBattleArena(ctx) {
                   period: Math.max(120, Math.round(wildIdle.periodMs ?? 1100)),
                   easing: "ease-in-out",
                 }))
-                .child(image(wildSpritePath).size(wildDraw).flex_none())
+                .child(wildSprite)
             )
         ))
         // Shiny wild sparkles
@@ -632,7 +642,7 @@ export function renderBattleArena(ctx) {
                   period: leadIdlePeriod,
                   easing: "ease-in-out",
                 }))
-                .child(image(leadSpritePath).size(leadDraw).flex_none())
+                .child(leadSprite)
             )
         ))
         // Shiny lead sparkles

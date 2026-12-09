@@ -24,6 +24,7 @@ import {
   WILD_MAX,
 } from "./game.js";
 import { call } from "./server.js";
+import { FrameSprite, animated } from "./frames.js";
 import {
   createBattleState,
   startIntro,
@@ -95,6 +96,27 @@ export default class PokedexEncounter extends View {
 
     if (checking()) return;
     if (!props()?.embedded) this.handle.focus();
+  }
+
+  // The frame-by-frame sprite for a battle slot ("wild", or "lead" seen from behind), or null (the static
+  // one) until it exists: an entity can't be made while rendering, so it is made, changed or released right
+  // after. Shinies have no frames.
+  sprite(slot, want, cx) {
+    this.sprites ??= {};
+    const have = this.sprites[slot];
+    const fits = (h) => h && want && h.id === want.id && h.size === want.size && h.back === want.back;
+    if (fits(have)) return have.entity;
+    if (want && !animated(want.id, want.back)) want = null;
+    if (!want && !have) return null;
+    cx.timer.after(0, (cx) => {
+      const h = this.sprites[slot];
+      if (fits(h)) return;
+      if (!want) { h?.entity.release(); delete this.sprites[slot]; }
+      else if (h) { h.entity.set_props(want); Object.assign(h, want); }
+      else this.sprites[slot] = { ...want, entity: cx.new(FrameSprite, want) };
+      cx.notify();
+    });
+    return null;
   }
 
   close() {
@@ -546,9 +568,14 @@ export default class PokedexEncounter extends View {
       ? computeAimArc(this.hoveredBall, stageW, stageH, wide)
       : [];
 
+    const wildAnim = this.sprite("wild", shown && !shown.shiny ? { id: shown.id, size: frame.layout.wildSize, back: false } : null, cx);
+    const leadAnim = this.sprite("lead", lead && !leadShiny ? { id: lead.id, size: frame.layout.leadSize, back: true } : null, cx);
+
     const arenaCtx = {
       frame,
       aimArc,
+      wildAnim,
+      leadAnim,
       shown,
       liveEncounter: e,
       ended: ended && !inThrowFlow,
