@@ -35,7 +35,11 @@ It runs on real work: XP, items and wild Pokémon all come from agents finishing
 
 ### Your party and XP
 
-You start by choosing **Bulbasaur, Charmander or Squirtle** on the trainer card (the footer says "Choose your starter"; XP earned before that waits for it). After that you have **one party** of up to **6** Pokémon from your Pokédex. The first one is your **lead**: every XP your agents earn goes to it, whichever project they work in. The rest of the party sits in the **Day Care** and gets **25%** of it. Change the lead or the party from the trainer card.
+You start by choosing **Bulbasaur, Charmander or Squirtle** on the trainer card (the footer says "Choose your starter"; XP earned before that waits for it).
+
+While your Pokédex holds fewer Pokémon than you have projects, an agent starting in a new repo brings a **helper**: a base form met at Lv1-3 in Pokémon Red/Blue (Caterpie, Weedle, Pidgey, Rattata, Spearow, Pikachu, a Nidoran, Jigglypuff or Farfetch'd), caught on the spot and made that project's mascot. Up to **5** helpers per save, so a new trainer quickly has a team.
+
+After that you have **one party** of up to **6** Pokémon from your Pokédex. The first one is your **lead**: every XP your agents earn goes to it, whichever project they work in. The rest of the party sits in the **Day Care** and gets **25%** of it. Change the lead or the party from the trainer card.
 
 - **10 XP** per finished turn, **+5 per minute** it ran, capped at **50**
 - A turn's results pay on top: **+20** when the agent committed (Herdr checks the repo's HEAD before and after the turn), **+30** for green tests, **+50 and an Ultra Ball** for a merge. Herdr reports commits only; green and merged come from other clients.
@@ -50,7 +54,7 @@ Stone and trade evolutions need the item: Fire, Water, Thunder, Leaf and Moon St
 
 ### Mascots
 
-Every project still shows a Pokémon on its cards: its **mascot**. It's for show only. Click a card's Pokémon to pick another one from your catches.
+Every project shows a Pokémon on its cards: its **mascot**. It's always one of your catches: a new project gets a helper (see above) or one of the Pokémon you've caught, and a mascot you no longer have is swapped for one you do. It's for show only. Click a card's Pokémon to pick another one from your catches.
 
 ### Trainer level and gifts
 
@@ -64,12 +68,18 @@ Every finished task has a **15% chance** of a wild Pokémon. It hides in the **t
 
 Nothing pops up by itself (unless you ask for it, see Settings). The status bar shows **Tall grass 3/5**; click it to open the encounter, pick which Pokémon to throw at, and go.
 
+**What you meet grows with you.** The level that counts is your party's highest or your trainer level, whichever is higher, and never under **5** (the games' starter level). A species turns up once that level reaches the lowest level it's met at in Pokémon Red/Blue:
+
+- **Base forms** at their Red/Blue level: Pidgey, Rattata, Caterpie, Weedle and Pikachu from the start, Growlithe and Dratini at 15, Snorlax at 30.
+- **Evolved forms** at the level they evolve at: Charmeleon at 16, Charizard at 36, Dragonite at 55. Stone and trade evolutions come with their earlier form (Raichu with Pikachu).
+- An evolved Pokémon is **caught at that level**, not at Lv1: a wild Charizard joins at Lv36.
+
 ![Wild Articuno encounter in the battle screen with hero-scale sprites, Tall Grass Radar and Ball Belt](docs/wild-encounter.png)
 
 [Watch the Wild Encounter battle showcase video](docs/encounter-showcase.mp4)
 
 - You get **3 free Poké Balls** per encounter, then any Poké Balls in your bag. Great Balls (×1.5) and Ultra Balls (×2) come from the bag too.
-- Base catch odds: **60%** for most, **35%** for final evolutions and for legendaries, which come from milestones (a bird for three weekly quests in a row, Mewtwo for the Champion, Mew after the other 150) and wait until caught. 40% of wild Pokémon are species you don't have yet.
+- Base catch odds: **60%** for most, **35%** for final evolutions and for legendaries, which come from milestones (a bird for three weekly quests in a row, Mewtwo for the Champion, Mew after the other 150) and wait until caught. 40% of wild Pokémon are species you don't have yet, among those your level has reached.
 - **Keep working and it weakens.** Each task finished while it waits adds +25% to your odds, up to three times.
 - Ignore it for a day and it flees.
 
