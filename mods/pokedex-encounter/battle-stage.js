@@ -9,7 +9,7 @@ import {
   renderPokeballVector,
   renderBattleVfx,
 } from "./pokeball-gfx.js";
-import { renderScenery, biomeOf, timeOfDay, padColors } from "./scenery.js";
+import { renderScenery, renderPad, biomeOf, timeOfDay } from "./scenery.js";
 
 // Silph OS + Gen 1 Handheld Battle Arena palette
 export const C = {
@@ -43,6 +43,8 @@ export const C = {
   ledRed: "#ff4757",
   ledAmber: "#ffc845",
   ledGreen: "#4ce68a",
+  // The cream of pokemon-rex's battle plates and text box.
+  rexCream: "#f4eed6",
 };
 
 export const PIXEL = "PxPlus IBM VGA 8x16";
@@ -121,16 +123,12 @@ function typePill(typeName) {
 }
 
 // L1: 3-tier perspective elliptical turf pad with crisp sage rims + dynamic grounded shadow
-function renderTurfPad(anchor, pad, spritePose, isIdle, shadowId, idlePeriodMs, [rim, top, core]) {
+function renderTurfPad(anchor, pad, spritePose, isIdle, shadowId, idlePeriodMs, biome) {
   const cx = Math.round(anchor.x);
   const cy = Math.round(anchor.y);
   const w = Math.round(pad.w);
   const h = Math.round(pad.h);
 
-  const midW = Math.round(w * 0.84);
-  const midH = Math.round(h * 0.72);
-  const coreW = Math.round(w * 0.64);
-  const coreH = Math.round(h * 0.50);
 
   const visible = spritePose?.visible !== false && (spritePose?.opacity ?? 1) > 0.04;
   const spriteDy = spritePose?.dy ?? 0;
@@ -164,21 +162,7 @@ function renderTurfPad(anchor, pad, spritePose, isIdle, shadowId, idlePeriodMs, 
     : null;
 
   return div().absolute().inset_0().size_full()
-    // Tier 1: outer sage turf rim
-    .child(
-      div().absolute().left(Math.round(cx - w / 2)).top(Math.round(cy - h / 2))
-        .w(w).h(h).rounded_full()
-        .bg(rim).border(2).border_color("#17302648")
-        .flex().items_center().justify_center()
-        // Tier 2: sunlit upper highlight ring
-        .child(
-          div().w(midW).h(midH).rounded_full().bg(top)
-            .border_t(1.5).border_color("#eaf7d588")
-            .flex().items_center().justify_center()
-            // Tier 3: deep turf core
-            .child(div().w(coreW).h(coreH).rounded_full().bg(core))
-        )
-    )
+    .child(renderPad(biome, cx, cy, w))
     .when(Boolean(shadowEl), (el) => el.child(shadowEl));
 }
 
@@ -270,9 +254,9 @@ function renderWildPlate(ctx) {
   return v_flex().id("enc-wild-plate").absolute()
     .top(wide ? 12 : 8).left(wide ? 12 : 8)
     .w(plateW).px(wide ? 11 : 8).py(wide ? 8 : 6).gap(wide ? 5 : 3)
-    .bg(C.lcdMid + "f2")
-    .border_l(3.5).border_b(3.5).border_color(C.ink).rounded_bl(4)
-    .shadow_xs()
+    .bg(C.rexCream)
+    .border_l(4).border_b(4).border_color(C.ink)
+    .child(div().absolute().right(-12).bottom(-10).font_family(PIXEL).text_size(16).line_height("16px").text_color(C.ink).child("\u25b6"))
     // Row 1: Species name + status badges + dex #
     .child(h_flex().gap(5).items_center().justify_between()
       .child(h_flex().gap(5).items_center().min_w(0)
@@ -349,11 +333,10 @@ function renderLeadPlate(ctx) {
   return v_flex().id("enc-lead-plate").absolute()
     .bottom(wide ? 12 : 8).right(wide ? 12 : 8)
     .w(plateW).px(wide ? 11 : 8).py(wide ? 7 : 5).gap(wide ? 4 : 3)
-    .bg(lowThrows ? "#ecd6c4f2" : C.lcdMid + "f2")
-    .border_r(3.5).border_b(3.5)
+    .bg(lowThrows ? "#ecd6c4" : C.rexCream)
+    .border_r(4).border_b(4)
     .border_color(lowThrows ? C.crimson : C.ink)
-    .rounded_br(4)
-    .shadow_xs()
+    .child(div().absolute().left(-12).bottom(-10).font_family(PIXEL).text_size(16).line_height("16px").text_color(lowThrows ? C.crimson : C.ink).child("\u25c0"))
     // Low-throws pulsing crimson warning rim (native GPUI .loop, zero JS timers)
     .when(lowThrows, (el) => el.child(
       div().id("enc-low-throws-pulse").absolute().inset_0().rounded_br(4)
@@ -461,12 +444,16 @@ function renderDialogueBox(ctx) {
   const complete = frame?.dialogue ? Boolean(frame.dialogue.complete) : true;
   const isDanger = Boolean(error) || result === "fled";
 
-  return div().id("enc-dialogue-box").relative().flex_none()
-    .mx(wide ? 10 : 8).mb(wide ? 10 : 8).p(3).rounded(6).bg(C.ink)
+  // As in pokemon-rex: a cream panel between two dark perforated strips.
+  const strip = (id) => h_flex().id(id).h(10).px(6).items_center().justify_between().overflow_hidden()
+    .children(Array.from({ length: 48 }, () => div().w(10).h(3).flex_none().bg(C.rexCream).opacity(0.85)));
+
+  return v_flex().id("enc-dialogue-box").relative().flex_none().bg(C.ink)
     .when(Boolean(onDialogueClick), (el) => el.cursor_pointer().on_click(onDialogueClick))
+    .child(strip("enc-dlg-strip-top"))
     .child(
-      h_flex().h(wide ? 56 : 48).px(wide ? 14 : 10).gap(10).items_center().rounded(4)
-        .bg(C.lcdHi).border_1().border_color(C.ink)
+      h_flex().h(wide ? 64 : 52).mx(4).px(wide ? 16 : 10).gap(10).items_center()
+        .bg(C.rexCream)
         .child(
           div().flex_1().min_w(0).font_family(PIXEL)
             .text_size(wide ? 14.5 : 12).line_height(wide ? "18px" : "15px")
@@ -485,7 +472,8 @@ function renderDialogueBox(ctx) {
         .when(!busy && !complete, (el) => el.child(
           div().id("enc-dlg-typing").flex_none().w(7).h(12).rounded(1).bg(C.ink).opacity(0.65)
         ))
-    );
+    )
+    .child(strip("enc-dlg-strip-bottom"));
 }
 
 // Empty tall-grass radar state
@@ -565,7 +553,6 @@ export function renderBattleArena(ctx) {
   // Vector layers from pokeball-gfx.js (each returns Element | null)
   const backdropVec = renderBackdropVector(stageW, stageH, wide, frame.vfx?.reticle ?? null);
   const biome = biomeOf(types);
-  const pads = padColors(biome);
   const effectiveAimArc = (frame.aimArc && frame.aimArc.length > 0)
     ? frame.aimArc
     : (isIdle && hoveredBall && aimArc ? aimArc : []);
@@ -585,17 +572,17 @@ export function renderBattleArena(ctx) {
     .child(
       div().absolute().left(shakeDx).top(shakeDy).size_full()
         // === L0: Sage LCD Backdrop + Vector Horizon Grass & Silph OS Reticle ===
-        .child(renderScenery({ W: stageW, H: stageH, wide, biome, time: timeOfDay() }))
+        .child(renderScenery({ W: stageW, H: stageH, biome, time: timeOfDay() }))
         .when(Boolean(backdropVec), (el) => el.child(backdropVec))
 
         // === L1: 3-Tier Perspective Turf Pads + Dynamic Grounded Shadows ===
         .child(renderTurfPad(
           layout.wildAnchor, layout.wildPad, wildPose,
-          isIdle, "enc-wild-shadow", wildIdle.periodMs, pads
+          isIdle, "enc-wild-shadow", wildIdle.periodMs, biome
         ))
         .when(Boolean(lead), (el) => el.child(renderTurfPad(
           layout.leadAnchor, layout.leadPad, leadPose,
-          isIdle, "enc-lead-shadow", leadIdlePeriod, pads
+          isIdle, "enc-lead-shadow", leadIdlePeriod, biome
         )))
 
         // === L2: Commanding Hero-Scale Pokemon Sprites + Auras, Sparkles & Hit Flashes ===
