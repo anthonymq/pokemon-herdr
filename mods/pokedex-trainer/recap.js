@@ -3,7 +3,6 @@
 // (g.stats.days), its catches from the Pokedex entries (g.dex) and the streak as the server sees it.
 import { div, image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { shared } from "herdr";
 import { streakNow } from "./server.js";
 import { nameOf, partyOf, progress } from "./game.js";
 
@@ -42,8 +41,7 @@ const stat = (label, value, color = C.cream) => v_flex().flex_1().min_w(0).py(7)
 
 export function recapView(g, key, close) {
   const d = { turns: 0, ms: 0, xp: 0, seen: 0, caught: 0, fled: 0, quests: 0, silver: 0, gold: 0, commit: 0, green: 0, merged: 0, ...g.stats?.days?.[key] };
-  const shiny = shared("pokedex.game")?.shiny ?? [];
-  const caught = Object.entries(g.dex ?? {}).filter(([, e]) => e?.at && dayKey(new Date(e.at)) === key).map(([id]) => Number(id));
+  const caught = Object.entries(g.dex).filter(([, e]) => e?.at && dayKey(new Date(e.at)) === key);
   const lead = partyOf(g)[0];
   const streak = streakNow(g);
   const results = [d.commit && `${d.commit} commit${d.commit > 1 ? "s" : ""}`, d.green && `${d.green} green run${d.green > 1 ? "s" : ""}`,
@@ -76,7 +74,7 @@ export function recapView(g, key, close) {
       .when(Boolean(lead), (el) => {
         const { into } = progress(lead.xp);
         return el.child(h_flex().flex_none().p(8).gap(10).items_center().rounded(6).bg(C.panel).border_1().border_color(C.line)
-          .child(art(lead.id, shiny.includes(lead.id), 48))
+          .child(art(lead.id, lead.shiny, 48))
           .child(v_flex().flex_1().min_w(0).gap(4)
             .child(h_flex().gap(6).items_center()
               .child(div().font_family(PIXEL).text_size(13).child(nameOf(lead.id).toUpperCase()))
@@ -85,9 +83,9 @@ export function recapView(g, key, close) {
               .child(div().h_full().rounded(3).bg(C.cyan).w(`${Math.round(into * 100)}%`)))));
       })
       .child(div().flex_none().font_family(PIXEL).text_size(12).text_color(C.lcd).child(caught.length ? "NEW IN THE POKEDEX" : "NO NEW CATCHES"))
-      .when(caught.length > 0, (el) => el.child(h_flex().flex_none().gap(6).children(caught.slice(0, MAX_CATCHES).map((id) =>
-        v_flex().w(58).py(4).flex_none().items_center().gap(1).rounded(5).bg(C.screen).border_1().border_color(shiny.includes(id) ? C.gold : C.line)
-          .child(art(id, shiny.includes(id), 40))
+      .when(caught.length > 0, (el) => el.child(h_flex().flex_none().gap(6).children(caught.slice(0, MAX_CATCHES).map(([id, { shiny }]) =>
+        v_flex().w(58).py(4).flex_none().items_center().gap(1).rounded(5).bg(C.screen).border_1().border_color(shiny ? C.gold : C.line)
+          .child(art(id, shiny, 40))
           .child(div().max_w_full().truncate().text_size(9).font_semibold().child(nameOf(id)))))
         .when(caught.length > MAX_CATCHES, (row) => row.child(div().text_size(11).text_color(C.muted).child(`+${caught.length - MAX_CATCHES}`))))));
 }

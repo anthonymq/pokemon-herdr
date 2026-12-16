@@ -6,6 +6,12 @@ import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { spaces, machines, panes, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, home, settings } from "herdr";
 
+const petArt = (id) => {
+  const captures = shared("pokedex.game")?.captures;
+  const shiny = captures?.shiny[id] !== undefined && captures.classic[id] === undefined;
+  return image(`mods/pokedex-agents/pokemon/${shiny ? "shiny/" : ""}${id}.png`);
+};
+
 function find(node, id) {
   if (node?.id === id) return node;
   for (const child of node?.children ?? []) {
@@ -496,7 +502,7 @@ export default class Spaces extends View {
             .rounded(3).bg(on ? INK + "16" : SCREEN_PANEL).border_1().border_color(on ? INK + "26" : SCREEN_LINE)
             .flex().items_center().justify_center()
             .tooltip(`Mascot: #${String(pet).padStart(3, "0")}`)
-            .child(image(`mods/pokedex-agents/pokemon/${(shared("pokedex.game")?.shiny ?? []).includes(pet) ? "shiny/" : ""}${pet}.png`).size(isSlim ? 24 : 30).flex_none())))
+            .child(petArt(pet).size(isSlim ? 24 : 30).flex_none())))
           .child(div().flex_1().min_w(0).truncate().font_family(PX).text_size(isSlim ? 13 : 15).line_height(isSlim ? "13px" : "15px")
             .text_color(on ? INK : CREAM).child(w.name))
           .when((w.tabs?.length ?? 0) > 1 && tier === "full" && sideW >= 270 && !nth, el => el.child(div().flex_none().px(3.5).rounded(2)
@@ -544,7 +550,7 @@ export default class Spaces extends View {
       .on_mouse_down("right", () => this.menu(w))
       .when(Boolean(pet), el => el.child(div().size(22).flex_none().overflow_hidden().rounded(3)
         .bg(on ? INK + "14" : SCREEN_PANEL).flex().items_center().justify_center()
-        .child(image(`mods/pokedex-agents/pokemon/${(shared("pokedex.game")?.shiny ?? []).includes(pet) ? "shiny/" : ""}${pet}.png`).size(26).flex_none())))
+        .child(petArt(pet).size(26).flex_none())))
       .when(!pet, el => el.child(h_flex().gap(4).items_center()
         .child(div().size(6).rounded(2).bg(fill))
         .child(div().font_family(PX).text_size(13).text_color(on ? INK : CREAM).child(String(i + 1)))))

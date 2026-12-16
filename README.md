@@ -41,6 +41,8 @@ While your Pokédex holds fewer Pokémon than you have projects, an agent starti
 
 After that you have **one party** of up to **6** Pokémon from your Pokédex. The first one is your **lead**: every XP your agents earn goes to it, whichever project they work in. The rest of the party sits in the **Day Care** and gets **25%** of it. Change the lead or the party from the trainer card.
 
+Classic and shiny forms have their own levels and XP. You can have one of each registered form in the same party: Caterpie and Shiny Caterpie can train side by side, taking one slot each. In **Choose Your Party**, classic forms appear first and shiny forms have their own section below. Use **All** or **Shiny Only** alongside search, then click a form to add or remove just that Pokémon.
+
 - **10 XP** per finished turn, **+5 per minute** it ran, capped at **50**
 - A turn's results pay on top: **+20** when the agent committed (Herdr checks the repo's HEAD before and after the turn), **+30** for green tests, **+50 and an Ultra Ball** for a merge. Herdr reports commits only; green and merged come from other clients.
 - **10 XP** for each finished sub-agent
@@ -50,11 +52,11 @@ After that you have **one party** of up to **6** Pokémon from your Pokédex. Th
 
 Party Pokémon **evolve at their real Gen 1 levels** and keep their XP. Charmander becomes Charmeleon at 16. Dratini makes you wait until 30, then 55. Magikarp is still Magikarp until 20.
 
-Stone and trade evolutions need the item: Fire, Water, Thunder, Leaf and Moon Stones, and a **Link Cable** for the four that used to need a friend. Use them on a party member from the trainer card.
+Stone and trade evolutions need the item: Fire, Water, Thunder, Leaf and Moon Stones, and a **Link Cable** for the four that used to need a friend. Use them on a party member from the trainer card. Whether it evolves by level or by item, a classic Pokémon stays classic and a shiny stays shiny.
 
 ### Mascots
 
-Every project shows a Pokémon on its cards: its **mascot**. It's always one of your catches: a new project gets a helper (see above) or one of the Pokémon you've caught, and a mascot you no longer have is swapped for one you do. It's for show only. Click a card's Pokémon to pick another one from your catches.
+Every project shows a Pokémon on its cards: its **mascot**. It's always one of your catches: a new project gets a helper (see above) or one of the Pokémon you've caught, and a mascot you no longer have is swapped for one you do. Click a card's Pokémon to pick another species from your catches. The mascot shows the classic form if you've registered it, otherwise the shiny form. Changing a mascot never changes your party.
 
 ### Trainer level and gifts
 
@@ -123,7 +125,7 @@ A quest is only offered when your **last 30 days** show you can do it, so you ar
 
 The streak counts **days, not amount**: a day keeps it when **5 of the 7 days** ending with it were active, so any two days off a week are fine, whether or not they're the weekend. A **Streak Freeze** arrives every 7 active days (2 at most) and spends itself on a missing day that would otherwise break the streak; the trainer card shows how many you hold.
 
-Hold a **7-day streak** and new catches have a 1-in-8 chance of being **shiny**; at **30 days** it's 1 in 4. Shinies twinkle with a gold star in the pane header.
+Hold a **7-day streak** and wild encounters have a 1-in-8 chance of being **shiny**; at **30 days** it's 1 in 4. A shiny catch registers that form in the **Shiny Dex** and makes it available in **Choose Your Party**, even if you've never caught the classic form.
 
 ### Badges
 
@@ -152,7 +154,7 @@ Click the footer for your **trainer card**: your trainer level and totals first,
 
 The first time you look at Herdr on a new day, the **trainer's log** opens with your last work day: turns, time at work, XP, quests, your streak, the wild Pokémon you met, your lead's progress and that day's new catches. It opens once; the palette's **Pokedex: trainer's log** brings it back any time.
 
-Click **Kanto Dex** in the agents list for all 151. Your catches are lit, the ones you're missing stay dim but searchable, shinies get a gold mark, and you can search by name or number.
+Click **Kanto Dex** in the agents list. **Classic Dex** and **Shiny Dex** both show all 151 species, using the corresponding colours. Unregistered forms stay dim, searchable and inspectable. Use **Caught** or **Missing** to narrow either view. Each view counts successful wild catches of its own form, including repeats. Starters, gifts and evolutions register a form without adding a wild catch. Older saves retain their registered forms, but only wild catches recorded in their field logs can count toward the new totals.
 
 <img src="docs/kanto-dex.png" alt="The Kanto Pokédex: a searchable grid of all 151, caught ones highlighted" width="720">
 
@@ -240,7 +242,7 @@ git clone https://github.com/anthonymq/pokedex-agents-server.git ~/.local/share/
 
 Herdr starts it when it isn't running. [pokemon-rex](https://github.com/anthonymq/pokemon-rex) uses the same server, so both apps play one save.
 
-This release plays rules version 5 and needs pokedex-agents-server v0.5.0 or later (`git -C ~/.local/share/pokedex-agents-server pull`, then stop the running server: Herdr starts the new one). With an older server the footer says the rules versions differ.
+This layout uses rules version 11. Pair it with a checkout of pokedex-agents-server that supports separate classic and shiny party members. After updating the server checkout, stop the running server so Herdr starts the updated one. The footer reports a rules version mismatch if the server is incompatible.
 
 Use a current Herdr installation. Copy `layouts/`, `mods/` and
 `personal-icons/` into your Herdr app home, normally `~/.config/herdr-app`.

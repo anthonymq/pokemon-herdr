@@ -2,7 +2,7 @@ import { View, div, image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { shared, setShared, props, closeOverlay, openOverlay, settings, run, checking } from "herdr";
 import { call, shareOnX, questsNow, streakNow, weekNow, gymNow, syncState } from "./server.js";
-import { game, BADGES, MEDALS, GYMS, ITEMS, CAUGHT, GIFTS, STARTERS, DAYCARE, PARTY_MAX, TIERS, TUTORIAL, STREAK_NEED, progress, partyOf, itemsFor, trainerLevel, nameOf } from "./game.js";
+import { game, BADGES, MEDALS, GYMS, ITEMS, CAUGHT, GIFTS, STARTERS, DAYCARE, PARTY_MAX, TIERS, TUTORIAL, STREAK_NEED, progress, partyOf, itemsFor, trainerLevel, nameOf, memberKey, memberName } from "./game.js";
 import { recapView } from "./recap.js";
 
 // Silph OS integrated Indigo League Trainer License palette (native screen inside the Kanto MK-I Pokedex hardware)
@@ -94,17 +94,18 @@ export default class PokedexTrainer extends View {
   }
 
   act(cx, action, ...args) {
-    if (action === "setLead" && this.savingLead) return;
-    if (action === "setLead") this.savingLead = true;
+    const changingLead = action === "setLead";
+    if (changingLead && this.savingLead) return;
+    if (changingLead) this.savingLead = true;
     this.message = "";
     cx.spawn(async (cx) => {
       try {
         await call(action, ...args);
-        if (action === "setLead") await syncState();
+        if (changingLead) await syncState();
       } catch (error) {
         this.message = error.message;
       } finally {
-        if (action === "setLead") this.savingLead = false;
+        if (changingLead) this.savingLead = false;
         cx.notify();
       }
     });
@@ -177,7 +178,7 @@ export default class PokedexTrainer extends View {
           .child(image(`${ART}/${lead ? "pokeball-watermark" : "pokeball-watermark-light"}.svg`).absolute().size(58).opacity(0.82))
           .when(Boolean(lead), el => el.child(div().absolute().bottom(5).w(58).h(10).rounded(5).bg(C.lcdShade)))
           .child(lead
-            ? image(`mods/pokedex-agents/pokemon/${(shared("pokedex.game")?.shiny ?? []).includes(lead.id) ? "shiny/" : ""}${lead.id}.png`).size(68).mb(4).loop("top", { from: 0, to: -3, period: 1000 })
+            ? image(`mods/pokedex-agents/pokemon/${lead.shiny ? "shiny/" : ""}${lead.id}.png`).size(68).mb(4).loop("top", { from: 0, to: -3, period: 1000 })
             : image(`${ART}/pokeball.svg`).size(28).opacity(0.8)))
         .child(h_flex().h(17).w_full().px(4).items_center().justify_center()
           .bg(lead ? C.ink : C.surface)
@@ -346,7 +347,7 @@ export default class PokedexTrainer extends View {
         .child(h_flex().items_center().justify_between()
           .child(div().font_family(PIXEL).text_size(13.5).text_color(C.gold).child("HALL OF FAME"))
           .child(div().text_size(10).text_color(C.muted).child(`Champion since ${new Date(v.fame.at).toLocaleDateString()}`)))
-        .child(h_flex().gap(6).children(v.fame.party.map(m => v_flex().id(`fame-${m.id}`).flex_none().p(4).items_center().rounded(5).bg(C.screen)
+        .child(h_flex().gap(6).children(v.fame.party.map(m => v_flex().id(`fame-${memberKey(m.id, m.shiny)}`).flex_none().p(4).items_center().rounded(5).bg(C.screen)
           .tooltip(`${nameOf(m.id)} Lv${m.level}${m.shiny ? " (shiny)" : ""}`)
           .child(image(`mods/pokedex-agents/pokemon/${m.shiny ? "shiny/" : ""}${m.id}.png`).size(36))
           .child(div().text_size(10).text_color(m.shiny ? C.gold : C.lcd).child(`Lv${m.level}`))))));
@@ -387,32 +388,33 @@ export default class PokedexTrainer extends View {
           .font_family(PIXEL).text_size(9.5).line_height("10px").text_color(C.cream).child("+ ADD"));
     }
     const { into } = progress(m.xp);
-    const stones = itemsFor(m.id, g).filter(x => x.have > 0);
+    const stones = itemsFor(m.key, g).filter(x => x.have > 0);
     const compactStones = stones.length > 1;
     const isLead = i === 0;
-    const isShiny = g.shiny.includes(m.id);
-    const stoneChip = ({ item, to, have }) => div().id(`use-${m.id}-${item}`).h(20).px(6).flex_none().flex().items_center().gap(3)
+    const name = memberName(m.key);
+    const sprite = `mods/pokedex-agents/pokemon/${m.shiny ? "shiny/" : ""}${m.id}.png`;
+    const leadTip = `Make ${name} your party lead`;
+    const stoneChip = ({ item, to, have }) => div().id(`use-${m.key}-${item}`).h(20).px(6).flex_none().flex().items_center().gap(3)
       .rounded(3).bg(C.panel).border_1().border_color(C.line)
       .font_family(PIXEL).text_size(9.5).line_height("10px").text_color(C.cream)
       .cursor_pointer().hover(el => el.bg(C.raised).border_color(C.cyan))
-      .tooltip(`Use a ${ITEMS[item].name} (${have} in bag): evolve into ${nameOf(to)}`)
-      .on_click((_e, cx) => { this.act(cx, "useItem", m.id, item); cx.notify(); })
+      .tooltip(`Use a ${ITEMS[item].name} (${have} in bag): evolve into ${memberName(memberKey(to, m.shiny))}`)
+      .on_click((_e, cx) => { this.act(cx, "useItem", m.key, item); cx.notify(); })
       .child(div().size(6).rounded(3).bg(ITEMS[item].color))
       .child(compactStones ? "\u2192" : `\u2192 ${nameOf(to).toUpperCase()}`);
 
     if (isLead) {
-      return v_flex().id(`party-${m.id}`).flex_1().min_w(0).h(60).overflow_hidden().rounded(6)
+      return v_flex().id(`party-${m.key}`).flex_1().min_w(0).h(60).overflow_hidden().rounded(6)
         .bg(C.lcd).border_1().border_color(C.gold).border_b(2)
         .child(div().h(3).w_full().flex_none().bg(C.gold))
         .child(h_flex().flex_1().w_full().px(8).gap(7).items_center()
           .child(div().relative().size(40).flex_none().rounded(6).bg(C.ink + "14").border_1().border_color(C.ink + "2a")
             .flex().items_center().justify_center().overflow_hidden()
             .child(image(`${ART}/pokeball-watermark.svg`).absolute().size(32).opacity(0.85))
-            .child(image(`mods/pokedex-agents/pokemon/${(shared("pokedex.game")?.shiny ?? []).includes(m.id) ? "shiny/" : ""}${m.id}.png`).size(40).flex_none().loop("top", { from: 0, to: -2, period: 1000 })))
+            .child(image(sprite).size(40).flex_none().loop("top", { from: 0, to: -2, period: 1000 })))
           .child(v_flex().flex_1().min_w(0).gap(2)
             .child(h_flex().min_w(0).gap(5).items_center()
-              .child(div().min_w(0).truncate().font_family(PIXEL).text_size(13.5).line_height("14px").text_color(C.ink).child(nameOf(m.id).toUpperCase()))
-              .when(isShiny, el => el.child(div().flex_none().text_size(11).text_color("#a87b16").child("\u2726")))
+              .child(div().min_w(0).truncate().font_family(PIXEL).text_size(13.5).line_height("14px").text_color(C.ink).tooltip(name).child(name.toUpperCase()))
               .child(div().flex_1())
               .child(div().flex_none().px(5).py(0.5).rounded(3).bg(C.ink).font_family(PIXEL).text_size(10.5).text_color(C.lcd).child(`Lv${m.level}`)))
             .child(this.bar(into, 4, C.ink, C.ink + "26"))
@@ -423,20 +425,19 @@ export default class PokedexTrainer extends View {
               .children(stones.map(stoneChip)))));
     }
 
-    return v_flex().id(`party-${m.id}`).flex_1().min_w(0).h(60).overflow_hidden().rounded(6)
-      .bg(C.panel).border_1().border_color(isShiny ? C.gold + "99" : C.line)
-      .child(div().h(2).w_full().flex_none().bg(isShiny ? C.gold : C.line))
+    return v_flex().id(`party-${m.key}`).flex_1().min_w(0).h(60).overflow_hidden().rounded(6)
+      .bg(C.panel).border_1().border_color(m.shiny ? C.gold + "99" : C.line)
+      .child(div().h(2).w_full().flex_none().bg(m.shiny ? C.gold : C.line))
       .child(h_flex().flex_1().w_full().px(8).gap(7).items_center()
-        .child(div().id(`lead-portrait-${m.id}`).size(38).flex_none().rounded(6).bg(C.screen).border_1().border_color(C.line + "88")
+        .child(div().id(`lead-portrait-${m.key}`).size(38).flex_none().rounded(6).bg(C.screen).border_1().border_color(C.line + "88")
           .flex().items_center().justify_center().overflow_hidden()
-          .cursor_pointer().tooltip(`Make ${nameOf(m.id)} your party lead`)
+          .cursor_pointer().tooltip(leadTip)
           .hover(el => el.border_color(C.cyan))
-          .on_click((_e, cx) => this.act(cx, "setLead", m.id))
-          .child(image(`mods/pokedex-agents/pokemon/${(shared("pokedex.game")?.shiny ?? []).includes(m.id) ? "shiny/" : ""}${m.id}.png`).size(38).flex_none()))
+          .on_click((_e, cx) => this.act(cx, "setLead", m.key))
+          .child(image(sprite).size(38).flex_none()))
         .child(v_flex().flex_1().min_w(0).gap(2)
           .child(h_flex().min_w(0).gap(5).items_center()
-            .child(div().min_w(0).truncate().font_family(PIXEL).text_size(12.5).line_height("13px").text_color(C.cream).child(nameOf(m.id).toUpperCase()))
-            .when(isShiny, el => el.child(div().flex_none().text_size(10.5).text_color(C.gold).child("\u2726")))
+            .child(div().min_w(0).truncate().font_family(PIXEL).text_size(12.5).line_height("13px").text_color(C.cream).tooltip(name).child(name.toUpperCase()))
             .child(div().flex_1())
             .child(div().flex_none().px(4).rounded(3).bg(C.screen).font_family(PIXEL).text_size(10.5).text_color(C.lcd).child(`Lv${m.level}`)))
           .child(this.bar(into, 4, C.cyan))
@@ -444,8 +445,8 @@ export default class PokedexTrainer extends View {
             .child(div().flex_1().min_w(0).truncate().text_size(9.5).text_color(C.muted)
               .child(stones.length ? "DAY CARE" : `DAY CARE ${Math.round(DAYCARE * 100)}%`))
             .children(stones.map(stoneChip))
-            .child(this.inlineKey(`lead-${m.id}`, "LEAD", `Make ${nameOf(m.id)} your party lead`,
-              (_e, cx) => { this.act(cx, "setLead", m.id); cx.notify(); })))));
+            .child(this.inlineKey(`lead-${m.key}`, "LEAD", leadTip,
+              (_e, cx) => { this.act(cx, "setLead", m.key); cx.notify(); })))));
   }
 
   partyGrid(party, g) {
@@ -541,27 +542,27 @@ export default class PokedexTrainer extends View {
     const pct = Math.round((caught.length / 151) * 100);
     const serial = String(((g.tasks * 37) + (caught.length * 13) + 151) % 99999).padStart(5, "0");
 
-    const openDexFor = (id) => {
+    const openDexFor = (id, shiny) => {
       if (embedded) {
-        setShared("pokedex.collection.req", { seq: Date.now(), mode: "inspect", pokemon: id, returnTo: "trainer-screen" });
+        setShared("pokedex.collection.req", { seq: Date.now(), mode: "inspect", pokemon: id, shiny, returnTo: "trainer-screen" });
         run("layout.select", { stack: "screen", child: "collection-screen" });
       } else {
-        openOverlay({ mod: "pokedex-collection", kind: "dialog", width: 1040, height: 680, props: { pokemon: id } });
+        openOverlay({ mod: "pokedex-collection", kind: "dialog", width: 1040, height: 680, props: { pokemon: id, shiny } });
       }
     };
 
     const recentStrip = (prefix) => h_flex().flex_none().p(7).gap(6).items_center().overflow_hidden().rounded(7).bg(C.panel).border_1().border_color(C.line)
       .when(g.recent.length === 0, el => el.child(div().py(4).text_size(11).text_color(C.muted).child("Nothing caught yet.")))
-      .children(g.recent.slice(0, 8).map(({ id }, i) => v_flex().id(`${prefix}-${i}-${id}`).w(62).py(4).px(3).flex_none().items_center().gap(1.5)
-        .rounded(5).bg(C.screen).border_1().border_color(g.shiny.includes(id) ? C.gold : C.line)
+      .children(g.recent.slice(0, 8).map(({ id, shiny }, i) => v_flex().id(`${prefix}-${i}-${id}`).w(62).py(4).px(3).flex_none().items_center().gap(1.5)
+        .rounded(5).bg(C.screen).border_1().border_color(shiny ? C.gold : C.line)
         .cursor_pointer()
-        .hover(s => s.bg(C.raised).border_color(g.shiny.includes(id) ? C.gold : C.cyan))
-        .on_click(() => openDexFor(id))
-        .tooltip(`#${String(id).padStart(3, "0")} ${nameOf(id)}${g.shiny.includes(id) ? " (shiny)" : ""} \u00b7 Inspect in Kanto Pokedex`)
-        .child(image(`mods/pokedex-agents/pokemon/${(shared("pokedex.game")?.shiny ?? []).includes(id) ? "shiny/" : ""}${id}.png`).size(34))
-        .child(div().max_w_full().truncate().text_size(9).font_semibold().text_color(g.shiny.includes(id) ? C.gold : C.cream)
+        .hover(s => s.bg(C.raised).border_color(shiny ? C.gold : C.cyan))
+        .on_click(() => openDexFor(id, shiny))
+        .tooltip(`#${String(id).padStart(3, "0")} ${nameOf(id)}${shiny ? " (shiny)" : ""} \u00b7 Inspect in Kanto Pokedex`)
+        .child(image(`mods/pokedex-agents/pokemon/${shiny ? "shiny/" : ""}${id}.png`).size(34))
+        .child(div().max_w_full().truncate().text_size(9).font_semibold().text_color(shiny ? C.gold : C.cream)
           .child(nameOf(id)))
-        .child(div().font_family(PIXEL).text_size(8.5).line_height("9px").text_color(g.shiny.includes(id) ? C.gold : C.muted)
+        .child(div().font_family(PIXEL).text_size(8.5).line_height("9px").text_color(shiny ? C.gold : C.muted)
           .child(`#${String(id).padStart(3, "0")}`))));
 
     const buildLeftColumn = () => v_flex().id("trainer-left-scroll").flex_1().h_full().min_w(0).min_h(0)

@@ -163,10 +163,10 @@ export default class PokedexEncounter extends View {
     return game().wild.filter((e) => e.staying || Date.now() - e.at <= ENCOUNTER_MS);
   }
 
-  makeSnapshot(e, g, caught, party, shiny, list, ballKey = "poke") {
+  makeSnapshot(e, g, caught, party, list, ballKey = "poke") {
     if (!e) return null;
     const lead = party[0] ?? null;
-    const leadShiny = lead ? shiny.includes(lead.id) : false;
+    const leadShiny = Boolean(lead?.shiny);
     const leadProg = lead ? progress(lead.xp).into : 0;
     const bag = g.bag ?? {};
     const free = ballKey === "poke" && (e.balls ?? 0) > 0;
@@ -174,7 +174,7 @@ export default class PokedexEncounter extends View {
     const ballsAfter = e.staying && rawAfter === 0 ? BALLS : rawAfter;
     const rate = throwRate(e, ballKey);
     const baseOdds = Math.round(throwRate(e, "poke") * 100);
-    const isCaught = caught.includes(e.id);
+    const isCaught = caught.includes(e.id) && Object.hasOwn(g.captures[e.shiny ? "shiny" : "classic"], e.id);
 
     return {
       shown: { ...e },
@@ -204,7 +204,7 @@ export default class PokedexEncounter extends View {
     };
   }
 
-  clearEnded(cx, nextEncounter, g, caught, party, shiny, list) {
+  clearEnded(cx, nextEncounter, g, caught, party, list) {
     this.snap = null;
     this.result = null;
     this.last = null;
@@ -215,7 +215,7 @@ export default class PokedexEncounter extends View {
       const k = keyOf(nextEncounter);
       this.activeKey = k;
       this.weakByKey.set(k, nextEncounter.weak ?? 0);
-      const nextSnap = this.makeSnapshot(nextEncounter, g, caught, party, shiny, list);
+      const nextSnap = this.makeSnapshot(nextEncounter, g, caught, party, list);
       startIntro(this.anim, nextSnap, now);
       this.ensureAnimTimer(cx);
     } else {
@@ -240,7 +240,7 @@ export default class PokedexEncounter extends View {
       .when(Boolean(right), (el) => el.child(right));
   }
 
-  radarSlots(list, e, ended, locked, g, caught, party, shiny) {
+  radarSlots(list, e, ended, locked, g, caught, party) {
     return h_flex().w_full().gap(6).items_center()
       .children([0, 1, 2, 3, 4].map((i) => {
         const w = list[i];
@@ -264,7 +264,7 @@ export default class PokedexEncounter extends View {
             .hover((h) => h.bg(C.raised).border_color(C.cyan).opacity(1))
             .on_click((_ev, cx) => {
               this.pick = { id: w.id, at: w.at };
-              this.clearEnded(cx, w, g, caught, party, shiny, list);
+              this.clearEnded(cx, w, g, caught, party, list);
             }))
           .tooltip(`${nameOf(w.id)}${w.shiny ? " \u2605" : ""}${w.staying ? " \u00b7 legendary" : ""}${w.weak ? ` \u00b7 weakened \u00d7${w.weak}` : ""}`)
           .when(active, (el) => el.child(div().absolute().top(3).left(3).size(5).rounded(3).bg(C.cyan)))
@@ -391,7 +391,6 @@ export default class PokedexEncounter extends View {
     const g = game();
     const caught = shared(CAUGHT) ?? [];
     const party = partyOf(g);
-    const shiny = g.shiny ?? [];
     const list = this.queue();
     const e = list.find((w) => same(w, this.pick)) ?? list[0] ?? null;
     const index = e ? list.findIndex((w) => same(w, e)) : -1;
@@ -426,14 +425,14 @@ export default class PokedexEncounter extends View {
         this.activeKey = liveKey;
         this.weakByKey.set(liveKey, liveWeak);
         if (!checking()) {
-          const introSnap = this.makeSnapshot(e, g, caught, party, shiny, list);
+          const introSnap = this.makeSnapshot(e, g, caught, party, list);
           startIntro(this.anim, introSnap, now);
           this.ensureAnimTimer(cx);
         }
       } else if (liveWeak > (this.weakByKey.get(liveKey) ?? 0)) {
         this.weakByKey.set(liveKey, liveWeak);
         if (!checking() && this.anim.phase === "idle") {
-          const weakSnap = this.makeSnapshot(e, g, caught, party, shiny, list);
+          const weakSnap = this.makeSnapshot(e, g, caught, party, list);
           startWeaken(this.anim, weakSnap, now);
           this.ensureAnimTimer(cx);
         }
@@ -483,7 +482,7 @@ export default class PokedexEncounter extends View {
       if (this.busy || inThrowFlow || ended || index < 0 || !e) return;
       if ((ballKey === "poke" ? (e.balls ?? 0) : (bag[ballKey] ?? 0)) < 1) return;
 
-      const shotSnap = this.makeSnapshot(e, g, caught, party, shiny, list, ballKey);
+      const shotSnap = this.makeSnapshot(e, g, caught, party, list, ballKey);
       this.throwSeq += 1;
       this.snap = shotSnap;
       this.busy = true;
@@ -523,7 +522,7 @@ export default class PokedexEncounter extends View {
     const triggerRunAway = (eventCx) => {
       if (this.busy || inThrowFlow || ended || index < 0 || !e || e.staying) return;
 
-      const runSnap = this.makeSnapshot(e, g, caught, party, shiny, list);
+      const runSnap = this.makeSnapshot(e, g, caught, party, list);
       this.snap = runSnap;
       this.busy = true;
       this.last = { ...e };
@@ -558,7 +557,7 @@ export default class PokedexEncounter extends View {
       : "No wild Pokemon in the tall grass right now.";
 
     const lead = displaySnap ? displaySnap.lead : (party[0] ?? null);
-    const leadShiny = displaySnap ? displaySnap.leadShiny : (lead ? shiny.includes(lead.id) : false);
+    const leadShiny = Boolean(lead?.shiny);
     const leadProg = displaySnap ? displaySnap.leadProg : (lead ? progress(lead.xp).into : 0);
     const showLiveBalls = displaySnap && this.anim.phase === "throw" && frame.subPhase === "breakout" && e
       ? (e.balls ?? displaySnap.ballsAfter)
@@ -571,6 +570,7 @@ export default class PokedexEncounter extends View {
     const wildAnim = this.sprite("wild", shown && !shown.shiny ? { id: shown.id, size: frame.layout.wildSize, back: false } : null, cx);
     const leadAnim = this.sprite("lead", lead && !leadShiny ? { id: lead.id, size: frame.layout.leadSize, back: true } : null, cx);
 
+    const isCaught = shown && caught.includes(shown.id) && Object.hasOwn(g.captures[shown.shiny ? "shiny" : "classic"], shown.id);
     const arenaCtx = {
       frame,
       aimArc,
@@ -585,8 +585,8 @@ export default class PokedexEncounter extends View {
       name,
       types: shown ? typesOf(shown.id) : ["NORMAL"],
       category: shown ? categoryOf(shown.id) : "",
-      isCaught: displaySnap ? displaySnap.isCaught : (shown ? caught.includes(shown.id) : false),
-      isNewEntry: displaySnap ? displaySnap.isNewEntry : (shown ? !caught.includes(shown.id) : false),
+      isCaught: displaySnap ? displaySnap.isCaught : Boolean(isCaught),
+      isNewEntry: displaySnap ? displaySnap.isNewEntry : Boolean(shown && !isCaught),
       isLegendary: Boolean(shown?.staying),
       isShinyWild: Boolean(shown?.shiny),
       lead,
@@ -616,7 +616,7 @@ export default class PokedexEncounter extends View {
           this.anim.dialogueStartedAt = 0;
           dlgCx.notify();
         } else if (ended && !inThrowFlow && e) {
-          this.clearEnded(dlgCx, e, g, caught, party, shiny, list);
+          this.clearEnded(dlgCx, e, g, caught, party, list);
         }
       },
     };
@@ -633,7 +633,7 @@ export default class PokedexEncounter extends View {
       .when(!wide, (el) => el.w_full().flex_none())
       .p(14).gap(12).bg(C.surface).overflow_y_scrollbar()
       .child(this.section(`TALL GRASS RADAR  ${radarList.length}/${WILD_MAX}`))
-      .child(this.radarSlots(radarList, radarActive, showEndedActions, inThrowFlow, g, caught, party, shiny))
+      .child(this.radarSlots(radarList, radarActive, showEndedActions, inThrowFlow, g, caught, party))
       .child(this.section(showBallDeck ? "BALL BELT / THROW" : "ENCOUNTER STATUS"))
       .when(showBallDeck, (el) => el.child(v_flex().gap(7)
         .children(["poke", "great", "ultra"].map((ball) => this.ballCartridge(
@@ -656,7 +656,7 @@ export default class PokedexEncounter extends View {
         .child(this.actionButton(
           "enc-next",
           `NEXT: ${nameOf(e.id).toUpperCase()}  [ENTER]`,
-          (_ev, nextCx) => this.clearEnded(nextCx, e, g, caught, party, shiny, list),
+          (_ev, nextCx) => this.clearEnded(nextCx, e, g, caught, party, list),
           true,
         ))
         .child(this.actionButton("enc-close", embedded ? "RETURN TO TERMINALS  [ESC]" : "CLOSE  [ESC]", close, false))))
@@ -720,7 +720,7 @@ export default class PokedexEncounter extends View {
         }
         if (ev.keystroke === "enter") {
           if (showEndedActions && e) {
-            this.clearEnded(eventCx, e, g, caught, party, shiny, list);
+            this.clearEnded(eventCx, e, g, caught, party, list);
             eventCx.stop_propagation();
           } else if (!e && !inThrowFlow) {
             close();

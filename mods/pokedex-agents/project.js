@@ -1,7 +1,7 @@
 // Each agent's project and its mascot: the key it is saved under and the Pokemon drawn for it.
 import { div, image } from "gpui-kit";
 import { shared } from "herdr";
-import { game, projectKey, defaultPartner, KEYS } from "./game.js";
+import { projectKey, defaultPartner, KEYS, mascotShiny } from "./game.js";
 import { GOLD } from "./look.js";
 import { openCollection } from "./screens.js";
 
@@ -32,8 +32,9 @@ export function projectPet(a) {
 export function projectIcon(a, size, fill = false) {
   const id = POKEMON[projectPet(a)];
   const sized = (el) => (fill ? el.size_full() : el.w(size).h(size).flex_none());
-  const sprite = sized(image(`mods/pokedex-agents/pokemon/${(shared("pokedex.game")?.shiny ?? []).includes(id) ? "shiny/" : ""}${id}.png`));
-  if (!game().shiny.includes(id)) return sprite;
+  const shiny = mascotShiny(id);
+  const sprite = sized(image(`mods/pokedex-agents/pokemon/${shiny ? "shiny/" : ""}${id}.png`));
+  if (!shiny) return sprite;
   return sized(div().relative()).child(sprite)
     .child(div().absolute().top(0).right(0).text_size(Math.max(9, Math.round(size / 4))).font_bold().text_color(GOLD)
       .child("\u2726").loop("opacity", { from: 0.3, to: 1, period: 1400 }));

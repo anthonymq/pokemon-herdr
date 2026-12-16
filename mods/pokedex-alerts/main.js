@@ -185,7 +185,7 @@ export default class PokedexAlerts extends View {
       .child(div().relative().size(38).flex_none().rounded(19).bg(C.lcd).border(1.5).border_color(C.gold)
         .overflow_hidden().flex().items_center().justify_center()
         .child(image(`${ART}/pokeball-watermark.svg`).absolute().size(32).opacity(0.85))
-        .child(image(`mods/pokedex-agents/pokemon/${(shared("pokedex.game")?.shiny ?? []).includes(lead.id) ? "shiny/" : ""}${lead.id}.png`).size(36).flex_none()
+        .child(image(`mods/pokedex-agents/pokemon/${lead.shiny ? "shiny/" : ""}${lead.id}.png`).size(36).flex_none()
           .loop("top", { from: 0, to: -3, period: 850 })))
       .child(v_flex().flex_none().gap(2)
         .child(h_flex().gap(5).items_center()
@@ -214,11 +214,13 @@ export default class PokedexAlerts extends View {
     const accent = blocked ? C.ledRed : C.ledGreen;
     const pet = mascotOf(a);
     const pic = this.icon(a.program);
+    const captures = shared("pokedex.game")?.captures;
+    const shiny = captures?.shiny[pet] !== undefined && captures.classic[pet] === undefined;
     return h_flex().id(`al-${a.address}`).h(48).px(5).gap(8).items_center().flex_none()
       .child(div().w(3).h(36).flex_none().rounded(1.5).bg(accent))
       .child(div().relative().size(34).flex_none().rounded(5).bg(C.panel).border_1().border_color(blocked ? C.ledRed + "88" : C.line)
         .flex().items_center().justify_center().overflow_hidden()
-        .when(Boolean(pet), el => el.child(image(`mods/pokedex-agents/pokemon/${(shared("pokedex.game")?.shiny ?? []).includes(pet) ? "shiny/" : ""}${pet}.png`).size(38).flex_none()))
+        .when(Boolean(pet), el => el.child(image(`mods/pokedex-agents/pokemon/${shiny ? "shiny/" : ""}${pet}.png`).size(38).flex_none()))
         .when(!pet && Boolean(pic), el => el.child(pic))
         .child(div().absolute().top(2).right(2).size(6).rounded(3).bg(accent)
           .when(blocked, el => el.loop("opacity", { from: 0.35, to: 1, period: 800 }))))

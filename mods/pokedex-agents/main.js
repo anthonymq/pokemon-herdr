@@ -4,7 +4,7 @@
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, layout, settings, exec, hc, checking, window } from "herdr";
-import { PROJECTS } from "./game.js";
+import { PROJECTS, mascotShiny } from "./game.js";
 import { send, mirror } from "./server.js";
 import { OmoParty, OMO } from "./omo.js";
 import { LANES, EVERY_MS, LaneWatch, laneOf, laneName } from "./lanes.js";
@@ -564,7 +564,7 @@ export default class Agents extends View {
   animFor(a, size) {
     if (a.status !== "working") return null;
     const id = POKEMON[projectPet(a)];
-    if (!animated(id) || (shared("pokedex.game")?.shiny ?? []).includes(id)) return null;
+    if (!animated(id) || mascotShiny(id)) return null;
     this.wantAnims.set(a.address, { id, size });
     const have = this.anims.get(a.address);
     return have && have.id === id && have.size === size ? have.entity : null;
