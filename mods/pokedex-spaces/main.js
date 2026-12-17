@@ -4,10 +4,9 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { spaces, machines, panes, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, home, settings } from "herdr";
+import { checking, spaces, machines, panes, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, home, settings } from "herdr";
 
-const petArt = (id) => {
-  const captures = shared("pokedex.game")?.captures;
+const petArt = (id, captures) => {
   const shiny = captures?.shiny[id] !== undefined && captures.classic[id] === undefined;
   return image(`mods/pokedex-agents/pokemon/${shiny ? "shiny/" : ""}${id}.png`);
 };
@@ -117,6 +116,7 @@ export default class Spaces extends View {
     this.reconnecting = JSON.parse(localStorage.getItem("machines.reconnecting") ?? "{}");
     for (const state of Object.values(this.reconnecting)) state.busy = false;
     this.folded = new Set(JSON.parse(localStorage.getItem("machines.folded") ?? "[]"));
+    if (checking()) return;
     this.refreshMachines(cx);
     cx.timer.every(15000, cx => this.refreshMachines(cx));
     cx.timer.every(250, (cx) => this.checkNew(cx));
@@ -242,17 +242,21 @@ export default class Spaces extends View {
     this.checked[key] = Date.now();
     this.unsure.delete(key);
     try {
-      const r = await exec("git", ["--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain=v2", "--branch"], { cwd, on });
+      const r = await exec("git", ["--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain=v2", "--branch", "-uno"], { cwd, on });
       if (r.code !== 0) {
         if (!/not a git repository/i.test(r.stderr)) this.unsure.add(key);
         this.git[key] = null;
         return;
       }
-      const top = await exec("git", ["rev-parse", "--show-toplevel"], { cwd, on });
-      const common = await exec("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd, on });
-      const repo = common.stdout.trim();
+      const paths = await exec("git", ["rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir"], { cwd, on });
+      const [top, repo] = paths.stdout.trim().split(/\r?\n/);
+      if (paths.code !== 0 || !top || !repo) {
+        this.unsure.add(key);
+        this.git[key] ??= null;
+        return;
+      }
       const name = repo.endsWith("/.git") ? base(repo.slice(0, -5)) : base(repo).replace(/\.git$/, "");
-      const info = { name, branch: null, ahead: 0, behind: 0, repo: JSON.stringify([on, repo]), linked: repo !== `${top.stdout.trim()}/.git` };
+      const info = { name, branch: null, ahead: 0, behind: 0, repo: JSON.stringify([on, repo]), linked: repo !== `${top}/.git` };
       for (const line of r.stdout.split("\n")) {
         if (line.startsWith("# branch.head ")) info.branch = line.slice(14);
         else if (line.startsWith("# branch.ab ")) {
@@ -333,11 +337,25 @@ export default class Spaces extends View {
     return out.filter(r => this.shown.has(r.w.id));
   }
 
-  grouped(t, sideW, tier) {
+  grouped(t, sideW, tier, colors) {
     const isSpine = tier === "spine";
     const isSlim = tier === "slim";
     const rows = this.ordered();
-    const draw = (r) => (isSpine ? this.compact(r, t) : this.row(r, t, sideW, tier));
+    // Read each shared value once per render, not once per space.
+    const spaceKeys = shared("pokedex.spaceKeys");
+    const projects = shared("pokedex.projects");
+    const partners = shared("pokedex.partners");
+    const keys = shared("pokedex.keys");
+    const captures = shared("pokedex.game")?.captures;
+    const draw = (r) => {
+      const key = spaceKeys?.[r.w.id] ?? projects?.[r.w.name] ?? r.w.name;
+      const id = partners?.[keys?.[key] ?? key];
+      const pet = !r.tree && Number.isInteger(id) && id >= 1 && id <= 151 ? petArt(id, captures) : null;
+      const color = colors[r.w.id] ?? "ansi6";
+      const fill = color.startsWith("#") ? color : (MARK[color] ?? t[color]);
+      const row = { ...r, pet, fill, petId: id };
+      return isSpine ? this.compact(row) : this.row(row, sideW, tier);
+    };
     const remote = [...new Set([...rows.map(r => r.w.machine).filter(Boolean), ...this.machines.map(m => m.name), ...Object.keys(this.reconnecting)])].sort();
     const loading = m => {
       const layout = machines().find(k => k.name === m)?.layout;
@@ -429,23 +447,13 @@ export default class Spaces extends View {
         .bg(on ? INK + "20" : SCREEN_PANEL).text_color(on ? INK : LED_AMBER).child(`\u2193${g.behind}`)));
   }
 
-  partner(w) {
-    const key = shared("pokedex.spaceKeys")?.[w.id] ?? shared("pokedex.projects")?.[w.name] ?? w.name;
-    const id = shared("pokedex.partners")?.[shared("pokedex.keys")?.[key] ?? key];
-    return Number.isInteger(id) && id >= 1 && id <= 151 ? id : null;
-  }
-
-  row({ w, i, g, tree, at, nth }, t, sideW, tier) {
+  row({ w, i, g, tree, at, nth, pet, fill, petId }, sideW, tier) {
     const on = w.active;
     const isSlim = tier === "slim";
-    const pet = tree ? null : this.partner(w);
     const folder = normFolder(at);
     const tip = [nth ? `${w.name} #${nth}` : w.name, folder, g ? [g.name, g.branch ?? "detached"].join(" \u00b7 ") : "",
       g && (g.ahead || g.behind) ? `\u2191${g.ahead} \u2193${g.behind}` : ""].filter(Boolean).join("\n");
     const fromIndex = this.pressed === null ? -1 : spaces().findIndex(s => s.id === this.pressed);
-    const colors = shared("space.colors") ?? {};
-    const color = colors[w.id] ?? "ansi6";
-    const fill = color.startsWith("#") ? color : (MARK[color] ?? t[color]);
     const sockSize = isSlim ? 18 : 22;
     return v_flex()
       .relative()
@@ -472,9 +480,10 @@ export default class Spaces extends View {
         this.over = w.id;
       })
       .on_mouse_move((_e, cx) => {
+        if (this.pressed === null) return;
         const source = spaces().find(s => s.id === this.pressed);
         const over = source && (source.machine ?? null) === (w.machine ?? null) ? w.id : null;
-        if (this.pressed !== null && this.over !== over) {
+        if (this.over !== over) {
           this.over = over;
           cx.notify();
         }
@@ -501,8 +510,8 @@ export default class Spaces extends View {
           .when(Boolean(pet), el => el.child(div().id(`pet-${w.id}`).size(sockSize).flex_none().overflow_hidden()
             .rounded(3).bg(on ? INK + "16" : SCREEN_PANEL).border_1().border_color(on ? INK + "26" : SCREEN_LINE)
             .flex().items_center().justify_center()
-            .tooltip(`Mascot: #${String(pet).padStart(3, "0")}`)
-            .child(petArt(pet).size(isSlim ? 24 : 30).flex_none())))
+            .tooltip(`Mascot: #${String(petId).padStart(3, "0")}`)
+            .child(pet.size(isSlim ? 24 : 30).flex_none())))
           .child(div().flex_1().min_w(0).truncate().font_family(PX).text_size(isSlim ? 13 : 15).line_height(isSlim ? "13px" : "15px")
             .text_color(on ? INK : CREAM).child(w.name))
           .when((w.tabs?.length ?? 0) > 1 && tier === "full" && sideW >= 270 && !nth, el => el.child(div().flex_none().px(3.5).rounded(2)
@@ -522,12 +531,8 @@ export default class Spaces extends View {
       );
   }
 
-  compact({ w, i, at, g, tree, nth }, t) {
+  compact({ w, i, at, g, nth, pet, fill }) {
     const on = w.active;
-    const pet = tree ? null : this.partner(w);
-    const colors = shared("space.colors") ?? {};
-    const color = colors[w.id] ?? "ansi6";
-    const fill = color.startsWith("#") ? color : (MARK[color] ?? t[color]);
     const folder = normFolder(at);
     const tip = [nth ? `${w.name} #${nth}` : w.name, folder, g ? [g.name, g.branch ?? "detached"].join(" \u00b7 ") : ""].filter(Boolean).join("\n");
     return h_flex()
@@ -550,7 +555,7 @@ export default class Spaces extends View {
       .on_mouse_down("right", () => this.menu(w))
       .when(Boolean(pet), el => el.child(div().size(22).flex_none().overflow_hidden().rounded(3)
         .bg(on ? INK + "14" : SCREEN_PANEL).flex().items_center().justify_center()
-        .child(petArt(pet).size(26).flex_none())))
+        .child(pet.size(26).flex_none())))
       .when(!pet, el => el.child(h_flex().gap(4).items_center()
         .child(div().size(6).rounded(2).bg(fill))
         .child(div().font_family(PX).text_size(13).text_color(on ? INK : CREAM).child(String(i + 1)))))
@@ -570,8 +575,9 @@ export default class Spaces extends View {
     const palette = ["ansi6", "ansi3", "ansi4", "ansi5", "ansi2", "ansi1"];
     const sp = spaces();
     const ids = new Set(sp.map(p => p.id));
-    const kept = Object.fromEntries(Object.entries(shared("space.colors") ?? {}).filter(([id]) => ids.has(id)));
-    let changed = Object.keys(kept).length !== Object.keys(shared("space.colors") ?? {}).length;
+    const colors = shared("space.colors") ?? {};
+    const kept = Object.fromEntries(Object.entries(colors).filter(([id]) => ids.has(id)));
+    let changed = Object.keys(kept).length !== Object.keys(colors).length;
     for (const p of sp) {
       if (kept[p.id] || p.name === "~") continue;
       const uses = c => Object.values(kept).filter(v => v === c).length;
@@ -612,7 +618,7 @@ export default class Spaces extends View {
           .bg(SCREEN).border_2().border_color("#1b2c25")
           .child(v_flex().flex_1().min_h(0).px(isSpine ? 3 : isSlim ? 4 : 5).py(3).gap(2).overflow_y_scrollbar()
             .on_mouse_up("left", (_e, cx) => { this.pressed = null; cx.notify(); })
-            .children(this.grouped(t, w, tier))))
+            .children(this.grouped(t, w, tier, kept))))
         // Bottom bezel chin: classic Gen 1 red power LED on left + speaker grille vents on right
         .child(h_flex().h(isSpine ? 14 : isSlim ? 16 : 18).flex_none().px(isSpine ? 8 : isSlim ? 10 : 14).items_center().justify_between()
           .child(div().size(isSpine ? 7 : 9).rounded(5).bg(LED_RED).border_1().border_color("#6d0c1d")
