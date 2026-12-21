@@ -3,7 +3,7 @@
 import { exec, appHome } from "herdr";
 import { SERVER_DIRS } from "./server.js";
 
-export const VERSION = "v0.9.1";
+export const VERSION = "v0.10.0";
 const REPO = "anthonymq/pokemon-herdr";
 
 const parts = (tag) => String(tag).replace(/^v/, "").split(".").map((n) => parseInt(n, 10) || 0);
