@@ -28,6 +28,7 @@ import { FrameSprite, animated } from "./frames.js";
 import {
   createBattleState,
   startIntro,
+  SHINY_SPARKLE_AT,
   startWeaken,
   startThrow,
   resolveThrowOutcome,
@@ -135,6 +136,13 @@ export default class PokedexEncounter extends View {
     try { playSound(path); } catch {}
   }
 
+  // Starts a wild Pokemon's intro; a shiny one chimes as it starts to sparkle.
+  intro(snap, now, cx) {
+    startIntro(this.anim, snap, now);
+    if (snap?.isShinyWild) cx.timer.after(SHINY_SPARKLE_AT, () => this.playSfx("mods/pokedex-agents/sounds/shiny.mp3"));
+    this.ensureAnimTimer(cx);
+  }
+
   ensureAnimTimer(cx) {
     if (checking() || this.animTimer) return;
     if (herdrWindow()?.visible === false) return;
@@ -215,9 +223,7 @@ export default class PokedexEncounter extends View {
       const k = keyOf(nextEncounter);
       this.activeKey = k;
       this.weakByKey.set(k, nextEncounter.weak ?? 0);
-      const nextSnap = this.makeSnapshot(nextEncounter, g, caught, party, list);
-      startIntro(this.anim, nextSnap, now);
-      this.ensureAnimTimer(cx);
+      this.intro(this.makeSnapshot(nextEncounter, g, caught, party, list), now, cx);
     } else {
       this.activeKey = keyOf(nextEncounter);
       resetToIdle(this.anim, now);
@@ -425,9 +431,7 @@ export default class PokedexEncounter extends View {
         this.activeKey = liveKey;
         this.weakByKey.set(liveKey, liveWeak);
         if (!checking()) {
-          const introSnap = this.makeSnapshot(e, g, caught, party, list);
-          startIntro(this.anim, introSnap, now);
-          this.ensureAnimTimer(cx);
+          this.intro(this.makeSnapshot(e, g, caught, party, list), now, cx);
         }
       } else if (liveWeak > (this.weakByKey.get(liveKey) ?? 0)) {
         this.weakByKey.set(liveKey, liveWeak);

@@ -125,7 +125,7 @@ A quest is only offered when your **last 30 days** show you can do it, so you ar
 
 The streak counts **days, not amount**: a day keeps it when **5 of the 7 days** ending with it were active, so any two days off a week are fine, whether or not they're the weekend. A **Streak Freeze** arrives every 7 active days (2 at most) and spends itself on a missing day that would otherwise break the streak; the trainer card shows how many you hold.
 
-Hold a **7-day streak** and wild encounters have a 1-in-8 chance of being **shiny**; at **30 days** it's 1 in 4. A shiny catch registers that form in the **Shiny Dex** and makes it available in **Choose Your Party**, even if you've never caught the classic form.
+Hold a **7-day streak** and wild encounters have a 1-in-8 chance of being **shiny**; at **30 days** it's 1 in 4. A shiny announces itself in battle: it bursts into gold sparkles with a chime before its cry. A shiny catch registers that form in the **Shiny Dex** and makes it available in **Choose Your Party**, even if you've never caught the classic form.
 
 ### Badges
 

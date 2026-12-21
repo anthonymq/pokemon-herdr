@@ -182,6 +182,11 @@ export function computeAimArc(ballType, stageW, stageH, wide = true) {
 
 // --- Timing Constants (ms) ---
 const INTRO_DUR = 950;
+// A shiny wild Pokemon sparkles once it has slid in, before its cry, as in the games: its intro runs
+// SHINY_SPARKLE_MS longer, from SHINY_SPARKLE_AT.
+export const SHINY_SPARKLE_AT = 520;
+const SHINY_SPARKLE_MS = 1000;
+const introDur = (state) => INTRO_DUR + (state.snapshot?.isShinyWild ? SHINY_SPARKLE_MS : 0);
 const WEAKEN_DUR = 920;
 const RUNAWAY_DUR = 560;
 
@@ -250,7 +255,9 @@ export function startIntro(state, snapshot, now = Date.now()) {
   state.resolvedAt = null;
   state.shakeStartMs = T_SETTLE_END;
   const name = wildLabel(state.snapshot);
-  setDialogueInternal(state, `A wild ${name} appeared! Throw a Poke Ball to catch it.`, now);
+  setDialogueInternal(state, state.snapshot?.isShinyWild
+    ? `Whoa! A shiny ${name} appeared! Throw a Poke Ball to catch it.`
+    : `A wild ${name} appeared! Throw a Poke Ball to catch it.`, now);
   return state;
 }
 
@@ -367,7 +374,7 @@ export function isAnimating(state, now = Date.now()) {
     return !dlg.complete;
   }
   if (state.phase === "intro") {
-    return elapsed < INTRO_DUR || !dlg.complete;
+    return elapsed < introDur(state) || !dlg.complete;
   }
   if (state.phase === "weaken") {
     return elapsed < WEAKEN_DUR || !dlg.complete;
@@ -456,6 +463,45 @@ function pushBounceDust(dustPuffs, shockwaves, cx, cy, u, scale = 1) {
   });
 }
 
+// Two rings of gold and white stars burst out of a shiny wild Pokemon while it flashes gold.
+// `u` runs 0 -> 1 over the sparkle. Mutates the lists and `wild`.
+function pushShinySparkle(stars, rays, wild, cx, cy, u, size) {
+  const reach = size * 0.72;
+  for (const [start, turn] of [[0, 0], [0.4, Math.PI / 8]]) {
+    const w = clamp01((u - start) / 0.55);
+    if (w <= 0 || w >= 1) continue;
+    const dist = lerp(reach * 0.2, reach, easeOutCubic(w));
+    const grow = 0.55 + 0.45 * Math.sin(w * Math.PI);
+    for (let i = 0; i < 8; i++) {
+      const ang = turn + (i / 8) * TAU + w * 0.9;
+      stars.push({
+        x: cx + Math.cos(ang) * dist,
+        y: cy + Math.sin(ang) * dist * 0.82,
+        r: Math.max(4, size * 0.075) * (i % 2 ? 0.7 : 1) * grow,
+        rotRad: w * 6 + i,
+        alpha: 1 - w * w,
+        color: i % 2 ? "#ffffff" : "#ffd84a",
+      });
+    }
+    if (w < 0.35) {
+      const b = w / 0.35;
+      rays.push({
+        x: cx,
+        y: cy,
+        innerR: lerp(8, reach * 0.3, b),
+        outerR: lerp(reach * 0.35, reach * 0.9, easeOutCubic(b)),
+        count: 8,
+        angleOffset: turn,
+        alpha: (1 - b) * 0.85,
+        color: "#ffd84a",
+        strokeWidth: 2.6,
+      });
+    }
+  }
+  wild.flashColor = "#ffd84a";
+  wild.flashAlpha = Math.max(0, Math.sin(u * TAU)) * 0.45;
+}
+
 // --- Main Frame Sampler ---
 export function sampleFrame(state, now = Date.now(), stageW = 660, stageH = 470, wide = true) {
   const layout = computeLayout(stageW, stageH, wide);
@@ -521,6 +567,7 @@ export function sampleFrame(state, now = Date.now(), stageW = 660, stageH = 470,
   // PHASE: INTRO (0 -> 950ms)
   // =========================================================================
   if (state.phase === "intro") {
+    const sparkle = state.snapshot?.isShinyWild ? SHINY_SPARKLE_MS : 0;
     if (elapsed < 260) {
       subPhase = "rustle";
       const u = clamp01(elapsed / 260);
@@ -543,10 +590,13 @@ export function sampleFrame(state, now = Date.now(), stageW = 660, stageH = 470,
       reticle.rotRad = lerp(-0.45, 0, easeOutCubic(u));
       reticle.alpha = lerp(0.25, 0.9, u);
       reticle.lockPulse = u > 0.7 ? Math.sin(((u - 0.7) / 0.3) * Math.PI) : 0;
-    } else if (elapsed < 820) {
+    } else if (elapsed < SHINY_SPARKLE_AT + sparkle) {
+      subPhase = "shiny_sparkle";
+      pushShinySparkle(stars, rays, wild, wildAnchor.x, wildCenterY, (elapsed - SHINY_SPARKLE_AT) / sparkle, wildSize);
+    } else if (elapsed < 820 + sparkle) {
       // Wild cry double-hop + sound waves
       subPhase = "cry";
-      const u = clamp01((elapsed - 520) / 300);
+      const u = clamp01((elapsed - 520 - sparkle) / 300);
       const hop = Math.abs(Math.sin(u * Math.PI * 2));
       wild.dy = -hop * (wide ? 16 : 10);
       wild.flashColor = "#ffffff";
@@ -567,7 +617,7 @@ export function sampleFrame(state, now = Date.now(), stageW = 660, stageH = 470,
         }
       }
     } else {
-      subPhase = elapsed < INTRO_DUR ? "settle" : "settled";
+      subPhase = elapsed < introDur(state) ? "settle" : "settled";
     }
 
     // Lead send-out bounce (220 -> 620ms)
