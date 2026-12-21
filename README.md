@@ -293,7 +293,7 @@ The game rules and their tests live in
 The mods keep copies of its `game.js` and `pokemon.js` for read-only helpers, and of
 `mods/pokedex-agents/server.js`, the client. `scripts/sync-game.sh` refreshes every copy (it
 looks for the server repo in `$POKEDEX_SERVER_DIR`, else `../pokedex-agents-server`).
-GitHub Actions runs `scripts/sync-game.sh --check`, the server's rule tests (`bun test` in a checkout of
+GitHub Actions runs `scripts/sync-game.sh --check`, the server's rule tests (`bun run test` in a checkout of
 pokedex-agents-server) and a parse of every mod's JavaScript on every push. To see an encounter
 without waiting for one, start the server with `POKEDEX_DEBUG=1` and run the palette's
 **Pokedex: spawn a wild Pokemon**, or `curl -X POST http://127.0.0.1:7151/call -d '{"action":"spawnWild","args":[25]}'`.
