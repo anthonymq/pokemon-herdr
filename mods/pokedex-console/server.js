@@ -136,11 +136,14 @@ export async function shareOnX() {
 export const send = (action, ...args) => (EVENTS.has(action) ? report(action, args) : call(action, ...args))
   .catch((error) => console.log(`pokedex: ${action} failed: ${error.message}`));
 
-// A server that isn't running is started from where it is installed: $POKEDEX_SERVER_DIR, else
-// ~/.local/share/pokedex-agents-server, else ~/workspace-perso/pokedex-agents-server. A second
-// copy exits at once, so Herdr and Rex starting it together is fine.
+// Where pokedex-agents-server may be installed, in order, as shell words: $POKEDEX_SERVER_DIR, else
+// ~/.local/share/pokedex-agents-server, else ~/workspace-perso/pokedex-agents-server.
+export const SERVER_DIRS = '"${POKEDEX_SERVER_DIR:-}" "$HOME/.local/share/pokedex-agents-server" "$HOME/workspace-perso/pokedex-agents-server"';
+
+// A server that isn't running is started from where it is installed (SERVER_DIRS). A second copy
+// exits at once, so Herdr and Rex starting it together is fine.
 async function startServer() {
-  const script = `for d in "$POKEDEX_SERVER_DIR" "$HOME/.local/share/pokedex-agents-server" "$HOME/workspace-perso/pokedex-agents-server"; do
+  const script = `for d in ${SERVER_DIRS}; do
     if [ -n "$d" ] && [ -f "$d/bin/pokedex-agents-server.js" ]; then
       mkdir -p "$HOME/.local/state/pokedex-agents-server"
       nohup "$(command -v bun || echo "$HOME/.bun/bin/bun")" "$d/bin/pokedex-agents-server.js" >> "$HOME/.local/state/pokedex-agents-server/server.log" 2>&1 &

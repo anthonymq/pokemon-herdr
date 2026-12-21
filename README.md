@@ -244,6 +244,8 @@ Herdr starts it when it isn't running. [pokemon-rex](https://github.com/anthonym
 
 This layout uses rules version 11. Pair it with a checkout of pokedex-agents-server that supports separate classic and shiny party members. After updating the server checkout, stop the running server so Herdr starts the updated one. The footer reports a rules version mismatch if the server is incompatible.
 
+Once installed, the Pokedex updates itself: when a newer release is out, the sidebar footer shows an update pill with its version. Click it and confirm. It installs the release's mods and layout (your `*.local.json` files stay), and pulls pokedex-agents-server and pokemon-rex when they are clean git checkouts. If the server moved, your save is copied aside (`shared.json.bak-update-*`) and the server restarts on the new rules. A server checkout with local changes stops the update before anything is copied.
+
 Use a current Herdr installation. Copy `layouts/`, `mods/` and
 `personal-icons/` into your Herdr app home, normally `~/.config/herdr-app`.
 Check for existing names first; do not overwrite your own modified files.

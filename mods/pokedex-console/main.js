@@ -3,6 +3,7 @@ import { h_flex, v_flex } from "gpui-base";
 import { agents, focused, props, run, spaces, shared, setShared, openOverlay, exec, theme, nextCommand, notify, window, layout, settings, checking, appHome } from "herdr";
 import { game, trainerLevel, options, BADGES, CAUGHT, ALERTS, ENCOUNTER_MS, WILD_MAX, STREAK_NEED } from "./game.js";
 import { call, streakNow, weekNow, rulesMismatch } from "./server.js";
+import { availableUpdate, applyUpdate } from "./update.js";
 
 function findNode(node, id) {
   if (!node) return null;
@@ -174,12 +175,17 @@ export default class PokedexConsole extends View {
       }
       if (!checking()) cx.timer.every(60000, () => dailyRecap());
     }
+    if (props()?.role === "footer" && !checking()) {
+      this.checkUpdate(cx);
+      cx.timer.every(6 * 3600000, (cx) => this.checkUpdate(cx));
+    }
     cx.spawn(async (cx) => {
       for (;;) {
         const c = await nextCommand();
         if (COMMANDS[c]) setOption(...COMMANDS[c]);
         else if (/^spawn-wild(-\d+)?$/.test(c)) { if (props()?.role === "status") spawnWild(c); }
         else if (c === "quota") { if (props()?.role === "status") openQuotaPanel(); }
+        else if (c === "update") { if (props()?.role === "footer") await this.runUpdate(cx); }
         else if (c === "recap") {
           const day = props()?.role === "status" && lastWorkDay(dayKey(new Date()));
           if (day) openRecap(day);
@@ -527,15 +533,72 @@ export default class PokedexConsole extends View {
           .font_family(PIXEL).text_size(10).text_color(C.ink).child(`${earnedBadges}/8`))));
   }
 
+  // A newer release on GitHub shows the update pill (this.update); quiet when GitHub can't be reached.
+  checkUpdate(cx) {
+    cx.spawn(async (cx) => {
+      try {
+        this.update = await availableUpdate();
+      } catch (error) {
+        console.log(`pokedex-console: update check failed: ${error.message}`);
+      }
+      cx.notify();
+    });
+  }
+
+  askUpdate() {
+    const { tag } = this.update;
+    openOverlay({
+      mod: "confirm", kind: "dialog", width: 460, height: 220,
+      props: {
+        title: `Update the Pokedex to ${tag}?`,
+        detail: "Herdr reloads the Pokedex mods from the release. pokedex-agents-server and pokemon-rex are pulled too when they are clean git checkouts; the server restarts on the new rules after your save is copied aside.",
+        command: { name: "pokedex-console.update" },
+      },
+    });
+  }
+
+  // Installs the release: everything else first, then the toast, then this mod (which reloads it).
+  async runUpdate(cx) {
+    if (this.updating) return;
+    this.updating = true;
+    cx.notify();
+    try {
+      this.update ??= await availableUpdate();
+      if (!this.update) {
+        notify({ title: "The Pokedex is up to date", body: "No newer release on GitHub.", level: "info" });
+        return;
+      }
+      const { tag } = this.update;
+      const { moved, finish } = await applyUpdate(tag);
+      const also = [moved.includes("server") && "The server restarted on the new rules",
+        moved.includes("rex") && "pokemon-rex was pulled: reopen its sidebars (ctrl+a o twice)"].filter(Boolean);
+      notify({ title: `Pokedex updated to ${tag}`, body: also.length ? `${also.join("; ")}.` : "The mods reload now.", level: "success" });
+      await finish();
+    } catch (error) {
+      notify({ title: "Pokedex update failed", body: error.message, level: "error" });
+    } finally {
+      this.updating = false;
+      cx.notify();
+    }
+  }
+
   footer(w, tier) {
     const isSpine = tier === "spine";
     const showSettingsLabel = tier === "full" && w >= 255;
+    const update = this.update && !isSpine
+      ? this.hardwareButton("pokedex-update", this.updating ? "Updating the Pokedex..." : `${this.update.name} is out: update the Pokedex`,
+          () => { if (!this.updating) this.askUpdate(); },
+          h_flex().gap(4).items_center()
+            .child(div().size(6).rounded(3).bg(C.lensCore).flex_none().loop("opacity", { from: 0.35, to: 1, period: 900 }))
+            .child(div().text_size(11).font_semibold().text_color(C.cream).child(this.updating ? "..." : this.update.tag)))
+      : null;
     return v_flex().size_full().min_w(0).bg(C.crimsonDark).border_t(2).border_color(C.crimsonDeep).overflow_hidden()
       .child(div().h(1).w_full().flex_none().bg(C.crimson).opacity(0.35))
       .child(h_flex().flex_1().min_w(0).px(isSpine ? 8 : tier === "slim" ? 8 : 12).gap(6).items_center()
         .when(isSpine, el => el.child(this.trainer(w, tier)))
         .when(!isSpine, el => el
           .child(this.trainer(w, tier))
+          .when(Boolean(update), el2 => el2.child(update))
           .child(this.hardwareButton("pokedex-settings", "Open Look settings",
             () => run("app.settings", { section: "look" }),
             showSettingsLabel

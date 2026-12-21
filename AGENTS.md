@@ -29,3 +29,4 @@ The Pokedex for Herdr: `mods/pokedex-*`, a client of pokedex-agents-server.
 - Check a mod after copying it: `herdr-app check ~/.config/herdr-app/mods/<mod>`.
 - Herdr's own rules for mods are in `~/.config/herdr-app/AGENTS.md`. Herdr rewrites that file, so don't edit it.
 - Commit messages: Conventional Commits (`feat(pokedex): ...`, `fix(agents): ...`).
+- Releases: set `VERSION` in `mods/pokedex-console/update.js` to the new tag in the release commit, before tagging. The footer's update pill compares it with GitHub's latest release.
