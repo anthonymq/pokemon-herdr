@@ -1,7 +1,7 @@
 import { View, div, image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { agents, focused, props, run, spaces, shared, setShared, openOverlay, exec, theme, nextCommand, notify, window, layout, settings, checking, appHome } from "herdr";
-import { game, trainerLevel, options, BADGES, CAUGHT, ALERTS, ENCOUNTER_MS, WILD_MAX, STREAK_NEED } from "./game.js";
+import { game, trainerLevel, options, BADGES, CAUGHT, ALERTS, expired, WILD_MAX, STREAK_NEED } from "./game.js";
 import { call, streakNow, weekNow, rulesMismatch } from "./server.js";
 import { availableUpdate, applyUpdate } from "./update.js";
 
@@ -199,7 +199,7 @@ export default class PokedexConsole extends View {
 
   // The tall grass signal key and recessed hardware micro-switches (Alert, Hard mode).
   grassAndOptions(t) {
-    const waiting = game().wild.filter((e) => Date.now() - e.at <= ENCOUNTER_MS).length;
+    const waiting = game().wild.filter((e) => !expired(e)).length;
     const o = options();
     const encActive = activeScreen() === "encounter-screen";
     const microSwitch = (id, tip, onClick, bg, pipColor, label, labelColor, value, valueColor) => h_flex()

@@ -212,11 +212,13 @@ export default class Agents extends View {
     }
   }
 
+  // Asks for a mascot for each project without one. A space's project is known once resolveProjects found its
+  // repo: asked before, the server would give a helper to the space's name, though the repo has a mascot.
   savePartners(list) {
-    const partners = shared("pokedex.partners") ?? {};
+    const partners = shared("pokedex.partners") ?? {}, resolved = shared(SPACE_KEYS) ?? {};
     const missing = {};
     for (const a of list) {
-      if (!a.space_name) continue;
+      if (!a.space_name || !resolved[a.space]) continue;
       const key = projectOf(a);
       if (partners[savedOf(a)] === undefined && missing[key] === undefined) missing[key] = POKEMON[projectPet(a)];
     }
@@ -324,16 +326,18 @@ export default class Agents extends View {
       const s = a.status === "done" ? "idle" : a.status;
       const prev = this.changed[a.address];
       if (prev?.s === s) continue;
+      // The turn's working spells so far: the time it waited on the person isn't time it ran.
+      const ran = (prev?.ran ?? 0) + (prev?.s === "working" ? now - prev.at : 0);
       if (s === "working") this.turnStarted(a, prev?.s === "blocked");
       if (prev?.s === "working" && a.status === "idle") this.mark(cx, a.address, false);
       if (prev?.s === "working" && s === "idle") {
         const project = projectOf(a);
-        const partner = POKEMON[projectPet(a)], ms = now - prev.at, app = programName(a) || null;
-        const sent = Promise.resolve(this.heads?.[a.address]?.branch ?? null).then(branch => send("taskFinished", project, partner, ms, app, branch));
+        const partner = POKEMON[projectPet(a)], app = programName(a) || null;
+        const sent = Promise.resolve(this.heads?.[a.address]?.branch ?? null).then(branch => send("taskFinished", project, partner, ran, app, branch));
         this.turnFinished(a, project, sent, cx);
       }
       if (prev?.s === "blocked" && a.space_name) send("unblocked", projectOf(a), now - prev.at);
-      this.changed[a.address] = { s, at: now };
+      this.changed[a.address] = s === "idle" ? { s, at: now } : { s, at: now, ran };
       dirty = true;
     }
     if (!dirty) return;

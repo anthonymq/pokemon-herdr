@@ -49,7 +49,8 @@ if [ -n "$server" ] && [ -d "$server/.git" ]; then
   if [ "$(git -C "$server" rev-parse HEAD)" != "$before" ]; then
     if [ -f "$state/shared.json" ]; then cp -p "$state/shared.json" "$state/shared.json.bak-update-$(date +%Y%m%d-%H%M%S)"; fi
     pid=$(sed -n 's/.*"pid": *\\([0-9][0-9]*\\).*/\\1/p' "$state/server.json" 2>/dev/null || true)
-    if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || true; fi
+    # Only the server itself: server.json outlives it, and its pid can be another process by now.
+    case "$([ -z "$pid" ] || ps -ww -o command= -p "$pid" 2>/dev/null || true)" in *pokedex-agents-server*) kill "$pid" 2>/dev/null || true ;; esac
     echo server
   fi
 fi

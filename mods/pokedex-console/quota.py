@@ -17,12 +17,14 @@ def keychain(service, account=None):
 
 
 def http(url, token, headers=(), body=None):
-    args = ["curl", "-s", "-m", "10", "-w", "\n%{http_code}", url, "-H", f"Authorization: Bearer {token}"]
+    # The token goes in through stdin (curl's -K -): any local user can read a command line in `ps`.
+    args = ["curl", "-s", "-m", "10", "-w", "\n%{http_code}", "-K", "-", url]
+    quoted = token.replace("\\", "\\\\").replace('"', '\\"')
     for h in headers:
         args += ["-H", h]
     if body is not None:
         args += ["-X", "POST", "-H", "Content-Type: application/json", "-d", json.dumps(body)]
-    out = subprocess.run(args, capture_output=True, text=True, env=ENV).stdout
+    out = subprocess.run(args, input=f'header = "Authorization: Bearer {quoted}"\n', capture_output=True, text=True, env=ENV).stdout
     text, _, code = out.rpartition("\n")
     if code != "200":
         raise RuntimeError(f"HTTP {code or 'error'}")
