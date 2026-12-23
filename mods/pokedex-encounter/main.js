@@ -21,6 +21,7 @@ import {
   ITEMS,
   BALLS,
   ENCOUNTER_MS,
+  expired,
   WILD_MAX,
 } from "./game.js";
 import { call } from "./server.js";
@@ -64,6 +65,8 @@ const BALL = {
 };
 
 const same = (a, b) => a && b && a.id === b.id && a.at === b.at;
+// Poke Balls left to throw: the encounter's free ones, then the bag's.
+const pokesFor = (e, bag) => (e?.balls ?? 0) + (bag?.poke ?? 0);
 const keyOf = (e) => (e ? `${e.id}:${e.at}` : null);
 
 function timeLeft(at) {
@@ -168,7 +171,7 @@ export default class PokedexEncounter extends View {
   }
 
   queue() {
-    return game().wild.filter((e) => e.staying || Date.now() - e.at <= ENCOUNTER_MS);
+    return game().wild.filter((e) => !expired(e));
   }
 
   makeSnapshot(e, g, caught, party, list, ballKey = "poke") {
@@ -179,7 +182,8 @@ export default class PokedexEncounter extends View {
     const bag = g.bag ?? {};
     const free = ballKey === "poke" && (e.balls ?? 0) > 0;
     const rawAfter = free ? Math.max(0, (e.balls ?? 0) - 1) : (e.balls ?? 0);
-    const ballsAfter = e.staying && rawAfter === 0 ? BALLS : rawAfter;
+    const freeAfter = e.staying && rawAfter === 0 ? BALLS : rawAfter;
+    const ballsAfter = Math.max(0, freeAfter + (bag.poke ?? 0) - Number(ballKey === "poke" && !free));
     const rate = throwRate(e, ballKey);
     const baseOdds = Math.round(throwRate(e, "poke") * 100);
     const isCaught = caught.includes(e.id) && Object.hasOwn(g.captures[e.shiny ? "shiny" : "classic"], e.id);
@@ -193,7 +197,7 @@ export default class PokedexEncounter extends View {
       types: typesOf(e.id),
       weak: e.weak ?? 0,
       weakCount: e.weak ?? 0,
-      ballsLeft: e.balls ?? 0,
+      ballsLeft: pokesFor(e, bag),
       ballsAfter,
       baseOdds,
       oddsPct: baseOdds,
@@ -338,7 +342,7 @@ export default class PokedexEncounter extends View {
                 .text_color(primary ? C.lcd : C.muted).child(`[${meta.key}]`)))
             .child(h_flex().gap(6).items_center()
               .child(div().font_family(PIXEL).text_size(9.5).text_color(primary ? C.inkSoft : C.muted)
-                .child(ballKey === "poke" ? "ENCOUNTER STOCK" : "FROM ITEM BAG"))
+                .child(ballKey === "poke" ? "FREE + ITEM BAG" : "FROM ITEM BAG"))
               .child(div().px(4).py(0.5).rounded(3).bg(primary ? C.ink + "18" : C.screenDeep)
                 .font_family(PIXEL).text_size(10).text_color(primary ? C.ink : C.cream).child(`\u00d7${count}`))))
           .child(div().px(7).py(3).rounded(4).bg(primary ? C.ink : C.screenDeep)
@@ -410,7 +414,7 @@ export default class PokedexEncounter extends View {
         this.stopAnimTimer();
       } else if (this.anim.phase === "throw" && this.anim.outcome === "missed") {
         const missedName = this.snap?.wildName ?? (e ? nameOf(e.id) : "Wild Pokemon");
-        const remaining = e?.balls ?? this.snap?.ballsAfter;
+        const remaining = e ? pokesFor(e, bag) : this.snap?.ballsAfter;
         setDialogue(this.anim, SAY.missed(missedName, remaining), now - 10000);
         resetToIdle(this.anim, now);
         this.snap = null;
@@ -472,7 +476,7 @@ export default class PokedexEncounter extends View {
 
     const activeBag = displaySnap && inThrowFlow ? (displaySnap.bag ?? bag) : bag;
     const left = {
-      poke: displaySnap && inThrowFlow ? displaySnap.ballsLeft : (e?.balls ?? 0),
+      poke: displaySnap && inThrowFlow ? displaySnap.ballsLeft : pokesFor(e, bag),
       great: activeBag.great ?? 0,
       ultra: activeBag.ultra ?? 0,
     };
@@ -484,7 +488,7 @@ export default class PokedexEncounter extends View {
 
     const triggerThrow = (eventCx, ballKey) => {
       if (this.busy || inThrowFlow || ended || index < 0 || !e) return;
-      if ((ballKey === "poke" ? (e.balls ?? 0) : (bag[ballKey] ?? 0)) < 1) return;
+      if ((ballKey === "poke" ? pokesFor(e, bag) : (bag[ballKey] ?? 0)) < 1) return;
 
       const shotSnap = this.makeSnapshot(e, g, caught, party, list, ballKey);
       this.throwSeq += 1;
@@ -507,7 +511,7 @@ export default class PokedexEncounter extends View {
           if (r === "missed" || r === "empty") {
             this.pick = { id: e.id, at: e.at };
             const fresh = this.queue().find((w) => same(w, e));
-            if (fresh && this.snap) this.snap.ballsAfter = fresh.balls ?? this.snap.ballsAfter;
+            if (fresh && this.snap) this.snap.ballsAfter = pokesFor(fresh, game().bag);
           }
           resolveThrowOutcome(this.anim, r, Date.now());
           if (r === "empty" || r === "gone") this.snap = null;
@@ -555,7 +559,7 @@ export default class PokedexEncounter extends View {
     };
 
     const statusText = this.error ? this.error
-      : this.result === "missed" ? SAY.missed(name, e?.balls ?? displaySnap?.ballsAfter)
+      : this.result === "missed" ? SAY.missed(name, e ? pokesFor(e, bag) : displaySnap?.ballsAfter)
       : this.result ? SAY[this.result](name)
       : e ? `A wild ${name} appeared! Throw a Poke Ball to catch it.`
       : "No wild Pokemon in the tall grass right now.";
@@ -564,8 +568,8 @@ export default class PokedexEncounter extends View {
     const leadShiny = Boolean(lead?.shiny);
     const leadProg = displaySnap ? displaySnap.leadProg : (lead ? progress(lead.xp).into : 0);
     const showLiveBalls = displaySnap && this.anim.phase === "throw" && frame.subPhase === "breakout" && e
-      ? (e.balls ?? displaySnap.ballsAfter)
-      : (displaySnap ? displaySnap.ballsLeft : (e?.balls ?? 0));
+      ? pokesFor(e, bag)
+      : (displaySnap ? displaySnap.ballsLeft : pokesFor(e, bag));
 
     const aimArc = frame.phase === "idle" && !ended && !inThrowFlow && this.hoveredBall
       ? computeAimArc(this.hoveredBall, stageW, stageH, wide)
